@@ -37,7 +37,7 @@ function Header({ cartCount, onLogout, onAviso }) {
   const dispatch = useDispatch()
   const { pathname } = useLocation()
   const token = useSelector((state) => state.auth.token)
-  const subPedidos = useSelector((state) => state.subpedidos.items)
+  const subPedidos = useSelector((state) => state.subpedidos.subpedidos)
   const esChef = sesion !== null && sesion.role === 'CHEF'
   const userId = sesion?.userId
   const nuevos = contarNuevos(subPedidos)

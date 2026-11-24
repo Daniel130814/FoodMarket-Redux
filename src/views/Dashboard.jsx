@@ -25,7 +25,7 @@ function Dashboard({ onSesionVencida }) {
   const dispatch = useDispatch()
   const token = useSelector((state) => state.auth.token)
   const userId = useSelector((state) => state.auth.user?.userId)
-  const { items: subPedidos, loading, error } = useSelector((state) => state.subpedidos)
+  const { subpedidos: subPedidos, loading, error } = useSelector((state) => state.subpedidos)
 
   // Al abrir: GET /subpedidos/chef/{userId}. Un 401 (token vencido) cierra la sesión.
   useEffect(() => {

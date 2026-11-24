@@ -5,7 +5,7 @@ import { logout } from "./authSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-const initialState = { items: [], loading: false, error: null };
+const initialState = { subpedidos: [], loading: false, error: null };
 
 // Ruta privada: el token y el userId (en la API el chefId es el id del usuario) viajan en el argumento.
 export const fetchSubpedidosChef = createAsyncThunk(
@@ -27,11 +27,11 @@ const subpedidosSlice = createSlice({
     builder
       .addCase(fetchSubpedidosChef.pending, (state) => {
         state.loading = true;
-        state.error = null; // items se conserva: el globito del Header no parpadea en cada refresco
+        state.error = null; // subpedidos se conserva: el globito del Header no parpadea en cada refresco
       })
       .addCase(fetchSubpedidosChef.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.subpedidos = action.payload;
       })
       .addCase(fetchSubpedidosChef.rejected, (state, action) => {
         state.loading = false;
