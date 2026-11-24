@@ -48,7 +48,7 @@ const validarPrecios = (filtros) => {
 function Catalogo({ onAdd }) {
   // Los platos y las categorías vienen del store. Si las categorías fallan, solo se avisa debajo de los chips.
   const dispatch = useDispatch()
-  const { items: platos, loading: cargando, error } = useSelector((state) => state.platos)
+  const { platos, loading: cargando, error } = useSelector((state) => state.platos)
   const { items: categorias, error: errorCategorias } = useSelector((state) => state.categorias)
 
   // Si llegamos desde Inicio, el nombre y la categoría vienen en el state de la navegación (valores iniciales: no disparan un GET de más).

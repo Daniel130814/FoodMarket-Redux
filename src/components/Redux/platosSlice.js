@@ -40,7 +40,7 @@ export const fetchPlatoRecomendado = createAsyncThunk(
 const platosSlice = createSlice({
   name: "platos",
   initialState: {
-    items: [],
+    platos: [],
     platoActual: null,
     recomendado: null,
     loading: false,
@@ -55,7 +55,7 @@ const platosSlice = createSlice({
       })
       .addCase(fetchPlatos.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.platos = action.payload;
       })
       .addCase(fetchPlatos.rejected, (state, action) => {
         state.loading = false;

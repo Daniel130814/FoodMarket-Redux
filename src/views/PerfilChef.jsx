@@ -42,7 +42,7 @@ function PerfilChef({ onAdd }) {
 
   // Los platos y las reseñas vienen del store; el perfil todavía se pide acá.
   const dispatch = useDispatch()
-  const { items: platos, loading: cargandoPlatos, error: errorPlatos } = useSelector((state) => state.platos)
+  const { platos, loading: cargandoPlatos, error: errorPlatos } = useSelector((state) => state.platos)
   const { items: resenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
   const [perfil, setPerfil] = useState(null)
 
