@@ -45,7 +45,8 @@ export const deleteResena = createAsyncThunk(
 
 const resenasSlice = createSlice({
   name: "resenas",
-  initialState: { resenas: [], loading: false, error: null },
+  // errorEscritura es aparte de error: un borrado fallido no debe hacer desaparecer la lista.
+  initialState: { resenas: [], loading: false, error: null, errorEscritura: null },
   reducers: {},
   extraReducers: (builder) => {
     builder
@@ -85,9 +86,16 @@ const resenasSlice = createSlice({
         state.loading = false;
         state.error = action.error.message;
       })
-      // Solo fulfilled: el borrado no toca loading ni error de la lista. Se saca la reseña sin volver a pedirlas.
+      // El borrado no toca loading ni error de la lista: solo errorEscritura.
+      .addCase(deleteResena.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      // Se saca la reseña sin volver a pedirlas.
       .addCase(deleteResena.fulfilled, (state, action) => {
         state.resenas = state.resenas.filter((resena) => resena.id !== action.payload);
+      })
+      .addCase(deleteResena.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
       });
   },
 });
