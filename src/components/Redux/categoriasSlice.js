@@ -14,7 +14,7 @@ export const fetchCategorias = createAsyncThunk(
 
 const categoriasSlice = createSlice({
   name: "categorias",
-  initialState: { items: [], loading: false, error: null },
+  initialState: { categorias: [], loading: false, error: null },
   reducers: {},
   extraReducers: (builder) => {
     builder
@@ -24,7 +24,7 @@ const categoriasSlice = createSlice({
       })
       .addCase(fetchCategorias.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.categorias = action.payload;
       })
       .addCase(fetchCategorias.rejected, (state, action) => {
         state.loading = false;

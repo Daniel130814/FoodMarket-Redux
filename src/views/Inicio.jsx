@@ -38,7 +38,7 @@ function Inicio({ onAdd }) {
   // Platos y plato recomendado vienen del store (platosSlice); si no hay recomendado, la portada usa el primer plato publicado.
   const { platos, recomendado, loading: cargando, error } = useSelector((state) => state.platos)
   // Si las categorías fallan, solo se avisa debajo de los chips: el resto de la portada se puede usar.
-  const { items: categorias, error: errorCategorias } = useSelector((state) => state.categorias)
+  const { categorias, error: errorCategorias } = useSelector((state) => state.categorias)
   // Reseñas de todos los platos: sirven para el promedio de cada tarjeta y para "Mejor puntuados".
   const resenas = useSelector((state) => state.resenas.items)
 
