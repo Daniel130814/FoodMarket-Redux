@@ -74,9 +74,13 @@ const platosSlice = createSlice({
         state.loading = false;
         state.error = action.error.message;
       })
-      // Solo fulfilled: si falla la portada cae al primer plato, sin tocar loading ni error de la lista.
+      // No toca loading ni error de la lista. Sin pending: se conserva el recomendado anterior y la portada no parpadea.
       .addCase(fetchPlatoRecomendado.fulfilled, (state, action) => {
         state.recomendado = action.payload;
+      })
+      // Si falla, la portada cae al primer plato publicado.
+      .addCase(fetchPlatoRecomendado.rejected, (state) => {
+        state.recomendado = null;
       });
   },
 });
