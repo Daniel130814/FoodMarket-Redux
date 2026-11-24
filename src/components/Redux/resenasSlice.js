@@ -45,7 +45,7 @@ export const deleteResena = createAsyncThunk(
 
 const resenasSlice = createSlice({
   name: "resenas",
-  initialState: { items: [], loading: false, error: null },
+  initialState: { resenas: [], loading: false, error: null },
   reducers: {},
   extraReducers: (builder) => {
     builder
@@ -55,7 +55,7 @@ const resenasSlice = createSlice({
       })
       .addCase(fetchResenasByPlato.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.resenas = action.payload;
       })
       .addCase(fetchResenasByPlato.rejected, (state, action) => {
         state.loading = false;
@@ -67,7 +67,7 @@ const resenasSlice = createSlice({
       })
       .addCase(fetchResenasByChef.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.resenas = action.payload;
       })
       .addCase(fetchResenasByChef.rejected, (state, action) => {
         state.loading = false;
@@ -79,7 +79,7 @@ const resenasSlice = createSlice({
       })
       .addCase(fetchResenas.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.resenas = action.payload;
       })
       .addCase(fetchResenas.rejected, (state, action) => {
         state.loading = false;
@@ -87,7 +87,7 @@ const resenasSlice = createSlice({
       })
       // Solo fulfilled: el borrado no toca loading ni error de la lista. Se saca la reseña sin volver a pedirlas.
       .addCase(deleteResena.fulfilled, (state, action) => {
-        state.items = state.items.filter((resena) => resena.id !== action.payload);
+        state.resenas = state.resenas.filter((resena) => resena.id !== action.payload);
       });
   },
 });

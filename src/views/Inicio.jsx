@@ -40,7 +40,7 @@ function Inicio({ onAdd }) {
   // Si las categorías fallan, solo se avisa debajo de los chips: el resto de la portada se puede usar.
   const { categorias, error: errorCategorias } = useSelector((state) => state.categorias)
   // Reseñas de todos los platos: sirven para el promedio de cada tarjeta y para "Mejor puntuados".
-  const resenas = useSelector((state) => state.resenas.items)
+  const resenas = useSelector((state) => state.resenas.resenas)
 
   // Texto del buscador de la portada: se manda al catálogo al enviar.
   const [busqueda, setBusqueda] = useState('')

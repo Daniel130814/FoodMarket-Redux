@@ -43,10 +43,10 @@ function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
   // El plato y sus reseñas vienen del store; el perfil del chef todavía se pide acá.
   const dispatch = useDispatch()
   const { platoActual: plato, loading: cargando, error } = useSelector((state) => state.platos)
-  const { items: itemsResenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
+  const { resenas: resenasDelStore, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
 
   // Si las reseñas fallan, el detalle se ve igual, sin reseñas (no se muestran las que haya dejado otro plato).
-  const resenas = errorResenas === null ? itemsResenas : []
+  const resenas = errorResenas === null ? resenasDelStore : []
 
   // Solo el ADMIN modera: token y rol del store, y la reseña que está por eliminar (null = diálogo cerrado).
   const token = useSelector((state) => state.auth.token)

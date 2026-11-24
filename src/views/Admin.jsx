@@ -99,7 +99,7 @@ function Admin({ onSesionVencida, onAviso }) {
 
   // Las reseñas vienen del store (cada una trae el nombre de su plato y de quien la escribió).
   const dispatch = useDispatch()
-  const { items: resenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
+  const { resenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
 
   // Diálogo de confirmación para eliminar una reseña: la reseña elegida o null si está cerrado.
   const [resenaAEliminar, setResenaAEliminar] = useState(null)

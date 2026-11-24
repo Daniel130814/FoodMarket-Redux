@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux'
 
 // Props: platoId. La API no manda promedios: se calculan acá con las reseñas que haya pedido la vista (fetchResenas).
 function PlatoRating({ platoId }) {
-  const resenas = useSelector((state) => state.resenas.items)
+  const resenas = useSelector((state) => state.resenas.resenas)
 
   const deEstePlato = resenas.filter((resena) => resena.platoId === platoId)
   if (deEstePlato.length === 0) {
