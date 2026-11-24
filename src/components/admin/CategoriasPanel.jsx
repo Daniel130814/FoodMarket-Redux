@@ -3,14 +3,14 @@ import Alert from '../comunes/Alert'
 import FormField from '../comunes/FormField'
 
 // Props: categorias ({ id, description }[]); mostrarForm; descripcion (valor del campo); errorDescripcion (junto al
-// campo); errorCrear (del backend); onAbrirForm; onCerrarForm; onDescripcionChange (event); onCrear (event, submit);
-// onEditar (categoria): el padre abre el diálogo de edición; onEliminar (categoria): el padre pide confirmar.
+// campo); error (texto del error de la última escritura, o null); onAbrirForm; onCerrarForm; onDescripcionChange (event);
+// onCrear (event, submit); onEditar (categoria): el padre abre el diálogo de edición; onEliminar (categoria): pide confirmar.
 function CategoriasPanel({
   categorias,
   mostrarForm,
   descripcion,
   errorDescripcion,
-  errorCrear,
+  error,
   onAbrirForm,
   onCerrarForm,
   onDescripcionChange,
@@ -20,6 +20,7 @@ function CategoriasPanel({
 }) {
   return (
     <div role="tabpanel" className="mt-8 space-y-4">
+      {error !== null && <Alert title="No pudimos completar la operación" messages={[error]} />}
       {mostrarForm ? (
         <form
           className="space-y-5 rounded-xl bg-surface-container-lowest p-5 shadow-ambient sm:p-7"
@@ -27,7 +28,6 @@ function CategoriasPanel({
           noValidate
         >
           <h2 className="font-display text-headline-sm text-primary">Nueva categoría</h2>
-          {errorCrear !== null && <Alert title="No pudimos crear la categoría" messages={[errorCrear]} />}
           <FormField
             label="Nombre de la categoría"
             name="descripcion"

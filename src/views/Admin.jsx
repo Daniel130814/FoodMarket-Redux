@@ -15,8 +15,29 @@ import Dialog from '../components/comunes/Dialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { deleteResena, fetchResenas } from '../components/Redux/resenasSlice'
+import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
 
 const API_URL = import.meta.env.VITE_API_URL
+
+// Texto fijo para el error de una escritura de categorías (el mensaje de Axios termina en el código HTTP).
+const mensajeCategoria = (error) => {
+  if (error === null) {
+    return null
+  }
+  if (error.includes('409')) {
+    return 'Ya existe una categoría con ese nombre, o está asignada a un plato.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para modificar categorías.'
+  }
+  if (error.includes('404')) {
+    return 'La categoría ya no existe.'
+  }
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  return 'No pudimos completar la operación.'
+}
 
 // Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
 const mensajeDe = (fallo) =>
@@ -111,21 +132,18 @@ function Admin({ onSesionVencida, onAviso }) {
 
   const [usuarios, setUsuarios] = useState([])
 
-  const [categorias, setCategorias] = useState([])
+  // Las categorías vienen del store; errorEscritura es el error de la última escritura (crear, editar o eliminar).
+  const { categorias, errorEscritura } = useSelector((state) => state.categorias)
 
-  // Formulario de categoría nueva: abierto, nombre, error junto al campo y error del backend.
+  // Formulario de categoría nueva: abierto, nombre y error junto al campo.
   const [mostrarFormCategoria, setMostrarFormCategoria] = useState(false)
   const [descripcionNueva, setDescripcionNueva] = useState('')
   const [errorDescripcion, setErrorDescripcion] = useState(null)
-  const [errorCrearCategoria, setErrorCrearCategoria] = useState(null)
 
-  // Diálogo de edición de categoría: la categoría abierta (null = cerrado), el nombre, error junto al campo,
-  // error del backend y PUT en curso (evita el doble envío).
+  // Diálogo de edición de categoría: la categoría abierta (null = cerrado), el nombre y error junto al campo.
   const [categoriaEditando, setCategoriaEditando] = useState(null)
   const [descripcionEditada, setDescripcionEditada] = useState('')
   const [errorDescripcionEditada, setErrorDescripcionEditada] = useState(null)
-  const [errorEditarCategoria, setErrorEditarCategoria] = useState(null)
-  const [guardandoCategoria, setGuardandoCategoria] = useState(false)
 
   // Diálogo de confirmación para eliminar: la categoría elegida o null si está cerrado.
   const [categoriaAEliminar, setCategoriaAEliminar] = useState(null)
@@ -158,17 +176,12 @@ function Admin({ onSesionVencida, onAviso }) {
   const [errorRol, setErrorRol] = useState(null)
   const [cambiandoRol, setCambiandoRol] = useState(false)
 
-  // Al abrir: GET /pagos, /users y /categories juntos (Promise.all). /categories es pública: va sin token.
+  // Al abrir: GET /pagos y /users juntos (Promise.all).
   useEffect(() => {
-    Promise.all([
-      pedirPrivado('/pagos', token),
-      pedirPrivado('/users', token),
-      fetch(`${API_URL}/categories`).then(leerRespuesta).then((data) => data ?? []),
-    ])
-      .then(([listaPagos, listaUsuarios, listaCategorias]) => {
+    Promise.all([pedirPrivado('/pagos', token), pedirPrivado('/users', token)])
+      .then(([listaPagos, listaUsuarios]) => {
         setPagos(listaPagos)
         setUsuarios(listaUsuarios)
-        setCategorias(listaCategorias)
       })
       .catch((fallo) => {
         if (fallo.status === 401) {
@@ -182,10 +195,20 @@ function Admin({ onSesionVencida, onAviso }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  // Las reseñas, al abrir (ruta pública, sin token).
+  // Las reseñas y las categorías, al abrir (rutas públicas, sin token).
   useEffect(() => {
     dispatch(fetchResenas())
+    dispatch(fetchCategorias())
   }, [dispatch])
+
+  // Un 401 en una escritura de categorías (token vencido) cierra la sesión.
+  useEffect(() => {
+    if (errorEscritura !== null && errorEscritura.includes('401')) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorEscritura])
 
   // GET /users/{id} cada vez que se abre el detalle de un usuario.
   useEffect(() => {
@@ -314,7 +337,6 @@ function Admin({ onSesionVencida, onAviso }) {
     setMostrarFormCategoria(false)
     setDescripcionNueva('')
     setErrorDescripcion(null)
-    setErrorCrearCategoria(null)
   }
 
   const handleDescripcionChange = (event) => {
@@ -322,7 +344,7 @@ function Admin({ onSesionVencida, onAviso }) {
     setErrorDescripcion(null)
   }
 
-  // Crea una categoría (POST /categories/createCategory) y la suma a la lista sin volver a pedirla.
+  // Crea una categoría (POST /categories/createCategory): el slice la suma a la lista. El formulario se limpia al instante.
   const crearCategoria = (event) => {
     event.preventDefault()
 
@@ -331,36 +353,14 @@ function Admin({ onSesionVencida, onAviso }) {
       return
     }
 
-    setErrorCrearCategoria(null)
-    fetch(`${API_URL}/categories/createCategory`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ description: descripcionNueva.trim() }),
-    })
-      .then(leerRespuesta)
-      .then((creada) => {
-        setCategorias((actuales) => [...actuales, creada])
-        cerrarFormCategoria()
-        onAviso(`Creaste la categoría ${creada.description}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // 409 (nombre repetido, sin distinguir mayúsculas), 403: el mensaje del backend va dentro del formulario.
-        setErrorCrearCategoria(mensajeDe(fallo))
-      })
+    dispatch(createCategoria({ description: descripcionNueva.trim(), token }))
+    cerrarFormCategoria()
   }
 
   const abrirEdicionCategoria = (categoria) => {
     setCategoriaEditando(categoria)
     setDescripcionEditada(categoria.description)
     setErrorDescripcionEditada(null)
-    setErrorEditarCategoria(null)
   }
 
   const cerrarEdicionCategoria = () => setCategoriaEditando(null)
@@ -370,9 +370,9 @@ function Admin({ onSesionVencida, onAviso }) {
     setErrorDescripcionEditada(null)
   }
 
-  // Guarda el nombre (PUT /categories/{id}); el backend devuelve la categoría y reemplaza la de la lista (map).
+  // Guarda el nombre (PUT /categories/{id}): el slice reemplaza la categoría de la lista. El diálogo se cierra al instante.
   const guardarCategoria = () => {
-    if (categoriaEditando === null || guardandoCategoria) {
+    if (categoriaEditando === null) {
       return
     }
 
@@ -387,56 +387,14 @@ function Admin({ onSesionVencida, onAviso }) {
       return
     }
 
-    setGuardandoCategoria(true)
-    setErrorEditarCategoria(null)
-    fetch(`${API_URL}/categories/${categoriaEditando.id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ description: descripcion }),
-    })
-      .then(leerRespuesta)
-      .then((editada) => {
-        setCategorias((actuales) => actuales.map((c) => (c.id === editada.id ? editada : c)))
-        cerrarEdicionCategoria()
-        onAviso(`Guardaste la categoría ${editada.description}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // 409 (nombre repetido), 404 (ya no existe), 400: el mensaje del backend va dentro del diálogo.
-        setErrorEditarCategoria(mensajeDe(fallo))
-      })
-      .finally(() => setGuardandoCategoria(false))
+    dispatch(updateCategoria({ id: categoriaEditando.id, description: descripcion, token }))
+    cerrarEdicionCategoria()
   }
 
-  // Al confirmar: DELETE /categories/{id} (responde data: null) y la saca de la lista con filter, sin re-GET.
-  // El diálogo se cierra enseguida para que un segundo clic no repita el pedido. Si el backend la rechaza
-  // (409: está asignada a un plato; 404: ya no existe) el mensaje va al Toast y la lista queda como estaba.
+  // Al confirmar: DELETE /categories/{id}: el slice la saca de la lista. El diálogo se cierra enseguida.
   const eliminarCategoria = () => {
-    const { id, description } = categoriaAEliminar
+    dispatch(deleteCategoria({ id: categoriaAEliminar.id, token }))
     setCategoriaAEliminar(null)
-
-    fetch(`${API_URL}/categories/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }, // ruta privada
-    })
-      .then(leerRespuesta)
-      .then(() => {
-        setCategorias((actuales) => actuales.filter((c) => c.id !== id))
-        onAviso(`Eliminaste la categoría ${description}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
   }
 
   // Abre el detalle: reinicia el diálogo y guarda el id (el efecto de arriba hace el GET).
@@ -620,7 +578,7 @@ function Admin({ onSesionVencida, onAviso }) {
             mostrarForm={mostrarFormCategoria}
             descripcion={descripcionNueva}
             errorDescripcion={errorDescripcion}
-            errorCrear={errorCrearCategoria}
+            error={mensajeCategoria(errorEscritura)}
             onAbrirForm={() => setMostrarFormCategoria(true)}
             onCerrarForm={cerrarFormCategoria}
             onDescripcionChange={handleDescripcionChange}
@@ -678,8 +636,6 @@ function Admin({ onSesionVencida, onAviso }) {
         abierto={categoriaEditando !== null}
         descripcion={descripcionEditada}
         errorDescripcion={errorDescripcionEditada}
-        errorGuardar={errorEditarCategoria}
-        guardando={guardandoCategoria}
         onChange={handleDescripcionEditadaChange}
         onGuardar={guardarCategoria}
         onCerrar={cerrarEdicionCategoria}

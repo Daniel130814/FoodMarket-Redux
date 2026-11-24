@@ -1,6 +1,7 @@
 // Categorías en Redux: GET público (chips del catálogo, portada y selector de platos) y escrituras del ADMIN (POST, PUT, DELETE).
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
+import { logout } from "./authSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -62,6 +63,7 @@ const categoriasSlice = createSlice({
       .addCase(fetchCategorias.pending, (state) => {
         state.loading = true;
         state.error = null;
+        state.errorEscritura = null; // un error viejo de una escritura no se arrastra a la próxima visita
       })
       .addCase(fetchCategorias.fulfilled, (state, action) => {
         state.loading = false;
@@ -105,6 +107,10 @@ const categoriasSlice = createSlice({
       })
       .addCase(deleteCategoria.rejected, (state, action) => {
         state.errorEscritura = action.error.message;
+      })
+      // Al cerrar sesión se limpia: un 401 viejo no debe cerrar la sesión del próximo ADMIN.
+      .addCase(logout, (state) => {
+        state.errorEscritura = null;
       });
   },
 });
