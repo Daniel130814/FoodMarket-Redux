@@ -146,7 +146,7 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
   // Catálogos de categorías e ingredientes: vienen del store, con su carga y error.
   const dispatch = useDispatch()
   const { categorias, loading: cargandoCategorias, error: errorCategorias } = useSelector((state) => state.categorias)
-  const { items: ingredientes, loading: cargandoIngredientes, error: errorIngredientes } = useSelector((state) => state.ingredientes)
+  const { ingredientes, loading: cargandoIngredientes, error: errorIngredientes } = useSelector((state) => state.ingredientes)
 
   // Error al pedir el plato a editar.
   const [error, setError] = useState(null)

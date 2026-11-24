@@ -14,7 +14,7 @@ export const fetchIngredientes = createAsyncThunk(
 
 const ingredientesSlice = createSlice({
   name: "ingredientes",
-  initialState: { items: [], loading: false, error: null },
+  initialState: { ingredientes: [], loading: false, error: null },
   reducers: {},
   extraReducers: (builder) => {
     builder
@@ -24,7 +24,7 @@ const ingredientesSlice = createSlice({
       })
       .addCase(fetchIngredientes.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.ingredientes = action.payload;
       })
       .addCase(fetchIngredientes.rejected, (state, action) => {
         state.loading = false;
