@@ -20,6 +20,9 @@ const ESTADOS = Object.keys(ETIQUETAS_ESTADO)
 
 const formatear = (monto) => `$${monto.toLocaleString('es-AR')}`
 
+// Suma una lista de números.
+const sumar = (numeros) => numeros.reduce((total, numero) => total + numero, 0)
+
 // Props: onSesionVencida (401). El token y el userId salen del store.
 function Dashboard({ onSesionVencida }) {
   const dispatch = useDispatch()
@@ -43,10 +46,9 @@ function Dashboard({ onSesionVencida }) {
 
   // Los cancelados no cuentan como venta.
   const vendidos = subPedidos.filter((subPedido) => subPedido.estado !== 'CANCELADO')
-  const ventasTotales = vendidos.reduce((acumulado, subPedido) => acumulado + subPedido.subtotal, 0)
-  const ventasEntregadas = vendidos
-    .filter((subPedido) => subPedido.estado === 'ENTREGADO')
-    .reduce((acumulado, subPedido) => acumulado + subPedido.subtotal, 0)
+  const ventasTotales = sumar(vendidos.map((subPedido) => subPedido.subtotal))
+  const entregados = vendidos.filter((subPedido) => subPedido.estado === 'ENTREGADO')
+  const ventasEntregadas = sumar(entregados.map((subPedido) => subPedido.subtotal))
 
   // Subpedidos por estado (todos, también los cancelados).
   const filasEstado = ESTADOS.map((estado) => {
@@ -54,21 +56,21 @@ function Dashboard({ onSesionVencida }) {
     return { label: ETIQUETAS_ESTADO[estado], value: cantidad, detail: String(cantidad) }
   })
 
-  // Platos más vendidos: se suman cantidad e ingresos por plato y quedan los 5 con más unidades.
-  const porPlato = vendidos
-    .flatMap((subPedido) => subPedido.detalles)
-    .reduce(
-      (acumulado, detalle) => ({
-        ...acumulado,
-        [detalle.platoId]: {
-          nombre: detalle.platoNombre,
-          cantidad: (acumulado[detalle.platoId]?.cantidad ?? 0) + detalle.cantidad,
-          ingresos: (acumulado[detalle.platoId]?.ingresos ?? 0) + detalle.subtotal,
-        },
-      }),
-      {},
-    )
-  const filasPlatos = Object.values(porPlato)
+  // Platos más vendidos: todos los detalles en una lista, un renglón por plato con sus unidades e ingresos,
+  // y quedan los 5 con más unidades.
+  const detalles = vendidos.map((subPedido) => subPedido.detalles).flat()
+  const detallesUnicos = detalles.filter(
+    (detalle, indice) => detalles.findIndex((otro) => otro.platoId === detalle.platoId) === indice,
+  )
+  const porPlato = detallesUnicos.map((unico) => {
+    const delPlato = detalles.filter((detalle) => detalle.platoId === unico.platoId)
+    return {
+      nombre: unico.platoNombre,
+      cantidad: sumar(delPlato.map((detalle) => detalle.cantidad)),
+      ingresos: sumar(delPlato.map((detalle) => detalle.subtotal)),
+    }
+  })
+  const filasPlatos = porPlato
     .sort((a, b) => b.cantidad - a.cantidad)
     .slice(0, 5)
     .map((plato) => ({
