@@ -10,7 +10,7 @@ Este repositorio corresponde al **Front-End de Appetitos**, construido con **Rea
 - **Vite:** entorno de desarrollo y generación de la aplicación para producción.
 - **React Router:** navegación entre vistas y rutas protegidas por rol.
 - **Tailwind CSS 3:** única librería de estilos, con los tokens de diseño de Appetitos.
-- **Redux Toolkit y React-Redux:** estado global de la sesión y de los GET públicos (3.ª entrega).
+- **Redux Toolkit y React-Redux:** estado global de la sesión, los GET públicos y el CRUD de categorías (3.ª entrega).
 - **Axios:** llamadas a la API de lo que vive en Redux, solo dentro de los slices.
 - **fetch nativo:** el resto de las llamadas (escrituras y GET privados), como en la 2.ª entrega.
 - **ESLint:** revisión estática del código.
@@ -60,17 +60,22 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 
 ## Redux (3.ª entrega)
 
-Redux Toolkit maneja la sesión y los GET públicos. Cada slice está en `src/components/Redux/` con su thunk (`createAsyncThunk` + Axios) y guarda `items`, `loading` y `error`. Las vistas despachan el thunk en un `useEffect` y leen el resultado con `useSelector`.
+Redux Toolkit maneja la sesión, los GET públicos y el CRUD de categorías. Cada slice está en `src/components/Redux/` con sus thunks (`createAsyncThunk` + Axios) y guarda la lista con el nombre del dominio (`platos`, `categorias`, etc.), más `loading` y `error` globales. El store (`store.js`) los junta con `configureStore` y `main.jsx` lo reparte con `Provider`.
 
 | Slice (`state.<clave>`) | Qué guarda | Thunks |
 | ----------------------- | ---------- | ------ |
 | `auth` | Sesión: `user`, `token`, `isAuthenticated`, `loading`, `error` | `login`, `register` y el reducer `logout` |
-| `platos` | Lista de platos (con filtros), plato del detalle y plato recomendado de la portada | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado` |
-| `categorias` | Categorías de los platos | `fetchCategorias` |
-| `ingredientes` | Ingredientes para armar un plato | `fetchIngredientes` |
-| `resenas` | Reseñas de un plato o todas (perfil del chef) | `fetchResenasByPlato`, `fetchResenas` |
+| `platos` | `platos` (con filtros), `platoActual` (detalle) y `recomendado` (portada) | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado` |
+| `categorias` | `categorias` y `errorEscritura` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
+| `ingredientes` | `ingredientes` para armar un plato | `fetchIngredientes` |
+| `resenas` | `resenas` de un plato, de un chef o todas, y `errorEscritura` | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `deleteResena` |
+| `subpedidos` | `subpedidos` del chef (dashboard y globito del Header) | `fetchSubpedidosChef` |
 
-Todavía **no** están en Redux y siguen con `fetch` en la vista o en `App.jsx`: la cesta, los avisos (Toast), todas las escrituras (POST, PUT, PATCH y DELETE) y los GET privados (pedidos, pagos, domicilios, perfil, administración y perfiles de chef). El panel de categorías de `Admin` tampoco, porque las modifica con escrituras.
+**Recorrido de un GET** (por ejemplo, el catálogo): la vista hace `dispatch(fetchPlatos(filtros))` en un `useEffect` → el thunk pide `GET /platos` con Axios → el slice pasa por `pending` (`loading = true`), `fulfilled` (`platos = action.payload`) o `rejected` (`error`) → la vista lee `{ platos, loading, error }` con `useSelector`. Las rutas públicas no mandan token.
+
+**Recorrido de una escritura** (categorías, solo ADMIN): el formulario hace `dispatch(createCategoria({ description, token }))` y se cierra al instante, sin esperar el resultado → el thunk hace el `POST` → en `fulfilled` el slice agrega la categoría devuelta (`[...state.categorias, action.payload]`). Editar usa `findIndex` y reemplaza; borrar usa `filter` con el id que devuelve el thunk. Nunca se vuelve a pedir la lista. Las escrituras no tocan `loading` (la lista no desaparece mientras se guarda): su error va en `errorEscritura`, que `Admin` traduce a un texto fijo según el código (409, 403, 404) y muestra arriba de la lista. Un 401 cierra la sesión.
+
+Todavía **no** están en Redux y siguen con `fetch` en la vista o en `App.jsx`: la cesta, los avisos (Toast), las escrituras de todo lo que no sea categorías y reseñas (POST, PUT, PATCH y DELETE) y los GET privados (pedidos, pagos, domicilios, perfil, administración de pagos y usuarios, y perfiles de chef).
 
 ## Ejecución local
 
