@@ -1,6 +1,6 @@
 // Registro (/registro): crea la cuenta como CLIENTE (compra) o CHEF (vende); el thunk register (authSlice) llama al backend.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/layout/Logo'
@@ -31,13 +31,20 @@ function Registro() {
   // Errores por campo. El error del backend (usuario duplicado) y el "cargando" vienen del store.
   const [errores, setErrores] = useState({})
   const dispatch = useDispatch()
-  const { loading, error } = useSelector((state) => state.auth)
+  const { loading, error, isAuthenticated } = useSelector((state) => state.auth)
 
   // Solo se muestra el error del store después de enviar acá (si no, aparecería uno viejo de otra vista).
   const [enviado, setEnviado] = useState(false)
   const errorGeneral = enviado ? error : null
 
   const navigate = useNavigate()
+
+  // Cuando el registro sale bien (deja la sesión iniciada) navega al destino. replace: el "atrás" no vuelve al formulario.
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(destino, { replace: true })
+    }
+  }, [isAuthenticated, navigate, destino])
 
   // Handler de los inputs y radios: guarda el valor por name y limpia el error de ese campo.
   const handleChange = (event) => {
@@ -94,11 +101,7 @@ function Registro() {
     setErrores({})
     setEnviado(true)
 
-    dispatch(register(cuerpoPedido)).then((resultado) => {
-      if (resultado.type === 'auth/register/fulfilled') {
-        navigate(destino)
-      }
-    })
+    dispatch(register(cuerpoPedido))
   }
 
   return (

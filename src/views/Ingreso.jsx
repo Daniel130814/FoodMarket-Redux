@@ -1,6 +1,6 @@
 // Ingreso (/ingreso): formulario de login; el thunk login (authSlice) hace las llamadas y guarda la sesión.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/layout/Logo'
@@ -15,7 +15,7 @@ function Ingreso() {
   // errores: un mensaje por campo. El error del backend y el "cargando" vienen del store.
   const [errores, setErrores] = useState({})
   const dispatch = useDispatch()
-  const { loading, error } = useSelector((state) => state.auth)
+  const { loading, error, isAuthenticated } = useSelector((state) => state.auth)
 
   // Solo se muestra el error del store después de enviar acá (si no, aparecería uno viejo de otra vista).
   const [enviado, setEnviado] = useState(false)
@@ -26,6 +26,13 @@ function Ingreso() {
   // Tras el login vuelve a la ruta de origen (location.state.from) o, si entraron directo, al inicio.
   const location = useLocation()
   const destino = location.state?.from ?? '/'
+
+  // Cuando el login sale bien (isAuthenticated pasa a true) navega al destino. replace: el "atrás" no vuelve al formulario.
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(destino, { replace: true })
+    }
+  }, [isAuthenticated, navigate, destino])
 
   // Handler de los inputs: guarda el valor por name y limpia el error de ese campo.
   const handleChange = (event) => {
@@ -61,11 +68,7 @@ function Ingreso() {
     setErrores({})
     setEnviado(true)
 
-    dispatch(login({ username, password: datos.password })).then((resultado) => {
-      if (resultado.type === 'auth/login/fulfilled') {
-        navigate(destino)
-      }
-    })
+    dispatch(login({ username, password: datos.password }))
   }
 
   return (
