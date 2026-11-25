@@ -27,16 +27,19 @@ function Dashboard({ onSesionVencida }) {
   const userId = useSelector((state) => state.auth.user?.userId)
   const { subpedidos: subPedidos, loading, error } = useSelector((state) => state.subpedidos)
 
-  // Al abrir: GET /subpedidos/chef/{userId}. Un 401 (token vencido) cierra la sesión.
+  // Al abrir: GET /subpedidos/chef/{userId}.
   useEffect(() => {
-    dispatch(fetchSubpedidosChef({ token, userId })).then((resultado) => {
-      if (resultado.error?.message.includes('401')) {
-        onSesionVencida()
-      }
-    })
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    dispatch(fetchSubpedidosChef({ token, userId }))
   }, [dispatch, token, userId])
+
+  // Un 401 (token vencido) cierra la sesión. El mensaje de Axios termina en el código HTTP.
+  useEffect(() => {
+    if (error !== null && error.includes('401')) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error])
 
   // Los cancelados no cuentan como venta.
   const vendidos = subPedidos.filter((subPedido) => subPedido.estado !== 'CANCELADO')
