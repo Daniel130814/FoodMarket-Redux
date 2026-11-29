@@ -8,6 +8,7 @@ import resenasReducer from "./resenasSlice";
 import subpedidosReducer from "./subpedidosSlice";
 import carritoReducer from "./carritoSlice";
 import chefProfilesReducer from "./chefProfilesSlice";
+import domiciliosReducer from "./domiciliosSlice";
 
 export const store = configureStore({
   reducer: {
@@ -19,5 +20,6 @@ export const store = configureStore({
     subpedidos: subpedidosReducer,
     carrito: carritoReducer,
     chefProfiles: chefProfilesReducer,
+    domicilios: domiciliosReducer,
   },
 });

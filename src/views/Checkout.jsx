@@ -1,6 +1,6 @@
 // Checkout (/checkout, CLIENTE): se elige o crea el domicilio de entrega, se elige el medio de pago y se confirma el pedido.
 import { useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import DomicilioPicker from '../components/cesta/DomicilioPicker'
 import DomicilioForm from '../components/cesta/DomicilioForm'
@@ -10,6 +10,7 @@ import EmptyState from '../components/comunes/EmptyState'
 import Alert from '../components/comunes/Alert'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
+import { createDomicilio, fetchDomicilios } from '../components/Redux/domiciliosSlice'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -29,6 +30,20 @@ const leerRespuesta = (response) =>
     }
     return cuerpo.data
   })
+
+// Texto fijo para el error al guardar un domicilio (el mensaje de Axios termina en el código HTTP).
+const mensajeDomicilio = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400')) {
+    return 'Revisá los datos del domicilio e intentá de nuevo.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para guardar domicilios.'
+  }
+  return 'No pudimos guardar el domicilio.'
+}
 
 const FORM_VACIO = {
   calle: '',
@@ -54,12 +69,9 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   const { items, totalEstimado } = carrito
   const unidades = items.reduce((suma, item) => suma + item.cantidad, 0)
 
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
-
-  const [domicilios, setDomicilios] = useState([])
-
-  const [errorDomicilio, setErrorDomicilio] = useState(null)
+  // Los domicilios vienen del store; errorEscritura es el error del último alta.
+  const dispatch = useDispatch()
+  const { domicilios, loading: cargando, error, errorEscritura } = useSelector((state) => state.domicilios)
 
   const [domicilioElegidoId, setDomicilioElegidoId] = useState(null)
 
@@ -77,22 +89,19 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   // Confirmación en curso: deshabilita el botón para que un doble clic no cree dos pedidos.
   const [confirmando, setConfirmando] = useState(false)
 
-  // Al abrir: GET /domicilios.
+  // Al abrir: los domicilios del cliente.
   useEffect(() => {
-    fetch(`${API_URL}/domicilios`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(leerRespuesta)
-      .then((data) => setDomicilios(data ?? [])) // lista vacía llega como null
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setError(mensajeDe(fallo))
-      })
-      .finally(() => setCargando(false))
-  // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
+    dispatch(fetchDomicilios({ token }))
+  }, [dispatch, token])
+
+  // Un 401 al pedir o guardar domicilios (token vencido) cierra la sesión.
+  useEffect(() => {
+    if ([error, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, errorEscritura])
 
   if (cargando || cargandoCarrito) {
     return <LoadingState message="Cargando tus domicilios..." />
@@ -121,7 +130,13 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
     }
   }
 
-  // Guarda el domicilio nuevo (POST) tras validar los obligatorios, y lo suma a la lista sin volver a pedirla.
+  const cancelarForm = () => {
+    setMostrarForm(false)
+    setFormDomicilio(FORM_VACIO)
+    setErroresForm({})
+  }
+
+  // Guarda el domicilio nuevo tras validar los obligatorios: el slice lo suma a la lista. El formulario se cierra al instante.
   const guardarDomicilio = (event) => {
     event.preventDefault()
 
@@ -145,37 +160,8 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
       indicacionesEntrega: opcional(formDomicilio.indicacionesEntrega),
     }
 
-    fetch(`${API_URL}/domicilios/createDomicilio`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify(datos),
-    })
-      .then(leerRespuesta)
-      .then((creado) => {
-        setDomicilios((actuales) => [...actuales, creado])
-        setDomicilioElegidoId(creado.id)
-        setMostrarForm(false)
-        setFormDomicilio(FORM_VACIO)
-        setErroresForm({})
-        setErrorDomicilio(null)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setErrorDomicilio(mensajeDe(fallo))
-      })
-  }
-
-  const cancelarForm = () => {
-    setErrorDomicilio(null)
-    setMostrarForm(false)
-    setFormDomicilio(FORM_VACIO)
-    setErroresForm({})
+    dispatch(createDomicilio({ datos, token }))
+    cancelarForm()
   }
 
   // Confirma el pedido (POST /carrito/checkout): el backend valida y descuenta el stock, arma un subpedido por chef
@@ -246,13 +232,13 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
         <div className="lg:col-span-8">
           <DomicilioPicker domicilios={domicilios} selectedId={domicilioElegidoId} onSelect={setDomicilioElegidoId} />
 
+          {errorEscritura !== null && (
+            <div className="mt-4">
+              <Alert title="No pudimos guardar el domicilio" messages={[mensajeDomicilio(errorEscritura)]} />
+            </div>
+          )}
+
           {mostrarForm ? (
-            <>
-              {errorDomicilio !== null && (
-                <div className="mt-4">
-                  <Alert title="No pudimos guardar el domicilio" messages={[errorDomicilio]} />
-                </div>
-              )}
             <DomicilioForm
               datos={formDomicilio}
               errores={erroresForm}
@@ -260,7 +246,6 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
               onSubmit={guardarDomicilio}
               onCancel={cancelarForm}
             />
-            </>
           ) : (
             <div className="mt-4">
               <button type="button" className="btn btn-secondary" onClick={() => setMostrarForm(true)}>
