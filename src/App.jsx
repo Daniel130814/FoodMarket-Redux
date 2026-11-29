@@ -37,8 +37,8 @@ const mensajeCarrito = (mensaje) => {
   if (mensaje === 'Network Error') {
     return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
   }
-  // El backend responde 400 tanto sin stock como con un plato no publicado.
-  if (mensaje.includes('400')) {
+  // El backend responde 400 tanto sin stock como con un plato no publicado; un conflicto de stock puede venir como 409.
+  if (mensaje.includes('400') || mensaje.includes('409')) {
     return 'No hay stock suficiente o el plato ya no está disponible.'
   }
   if (mensaje.includes('403')) {
@@ -64,10 +64,12 @@ function App() {
   // Muestra un aviso; los de error pasan 'error' para que el Toast cambie el ícono.
   const avisar = (texto, tipo = 'exito') => setAviso({ texto, tipo })
 
-  // Cierra la sesión por un 401 (token vencido); RutaProtegida manda a /ingreso al ver la sesión vacía.
+  // Cierra la sesión por un 401 (token vencido) y manda a /ingreso, también desde una ruta pública.
   const sesionVencida = () => {
     dispatch(logout()) // carritoSlice escucha el logout y vacía la cesta
     setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+    // from: para volver acá después de ingresar.
+    navigate('/ingreso', { state: { from: location.pathname } })
   }
 
   // Resultado de una escritura de la cesta: ante un error avisa; si salió bien muestra textoExito (opcional).
@@ -168,10 +170,13 @@ function App() {
         // Lo mismo que sesionVencida, en línea (esa función no puede ir en las dependencias).
         dispatch(logout())
         setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+        navigate('/ingreso')
         return
       }
       setAviso({ texto: mensajeCarrito(resultado.error.message), tipo: 'error' })
     })
+    // navigate queda afuera: cambia en cada navegación y se volvería a pedir la cesta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token, dispatch])
 
   // "Salir": cierra la sesión y va al inicio (sin el navigate, RutaProtegida lo mandaría a /ingreso).
