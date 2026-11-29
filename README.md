@@ -74,7 +74,7 @@ Redux Toolkit maneja la sesión, los GET públicos, el CRUD de categorías y la 
 
 **Recorrido de un GET** (por ejemplo, el catálogo): la vista hace `dispatch(fetchPlatos(filtros))` en un `useEffect` → el thunk pide `GET /platos` con Axios → el slice pasa por `pending` (`loading = true`), `fulfilled` (`platos = action.payload`) o `rejected` (`error`) → la vista lee `{ platos, loading, error }` con `useSelector`. Las rutas públicas no mandan token.
 
-**Recorrido de una escritura** (categorías, solo ADMIN): el formulario hace `dispatch(createCategoria({ description, token }))` y se cierra al instante, sin esperar el resultado → el thunk hace el `POST` → en `fulfilled` el slice agrega la categoría devuelta (`[...state.categorias, action.payload]`). Editar usa `findIndex` y reemplaza; borrar usa `filter` con el id que devuelve el thunk. Nunca se vuelve a pedir la lista. Las escrituras no tocan `loading` (la lista no desaparece mientras se guarda): su error va en `errorEscritura`, que `Admin` traduce a un texto fijo según el código (409, 403, 404) y muestra arriba de la lista. Un 401 cierra la sesión.
+**Recorrido de una escritura** (categorías, solo ADMIN): el formulario hace `dispatch(createCategoria({ description, token }))` y se cierra al instante, sin esperar el resultado → el thunk hace el `POST` → en `fulfilled` el slice agrega la categoría devuelta (`[...state.categorias, action.payload]`). Editar usa `findIndex` y reemplaza; borrar usa `filter` con el id que devuelve el thunk. Nunca se vuelve a pedir la lista. Las escrituras no tocan `loading` (la lista no desaparece mientras se guarda): su error va en `errorEscritura`, que `Admin` traduce a un texto fijo según el código (409, que distingue nombre repetido de categoría asignada; 403; 404) y muestra arriba de la lista. Un 401 cierra la sesión.
 
 **Recorrido de la cesta** (solo CLIENTE): al ingresar, `App` despacha `fetchCarrito`; `Header`, `Carrito` y `Checkout` leen `state.carrito` con `useSelector`. Agregar y cambiar cantidad reemplazan la cesta con la que devuelve el backend; quitar usa `filter` y recalcula el total; vaciar la deja sin ítems. Después del checkout se despacha `carritoVaciado`, y al cerrar sesión el slice vuelve a su estado inicial. `App` lee el resultado de cada `dispatch` en un `.then` para mostrar el aviso o el error (texto fijo según el código). Ninguna escritura vuelve a pedir `GET /carrito`.
 
@@ -112,7 +112,7 @@ npm run lint     # Revisa el código con ESLint
 
 ## Sesión
 
-El login guarda el token JWT solo en el store de Redux (`state.auth`), sin `localStorage`, `sessionStorage` ni cookies. **Al recargar la página (F5) la sesión se pierde** y hay que volver a ingresar. Las rutas privadas mandan el token en `Authorization: Bearer`, y las públicas no lo mandan. Si el backend responde 401 en una ruta privada, se despacha `logout` y se pide ingresar de nuevo. «Salir» también vacía la cesta.
+El login guarda el token JWT solo en el store de Redux (`state.auth`), sin `localStorage`, `sessionStorage` ni cookies. **Al recargar la página (F5) la sesión se pierde** y hay que volver a ingresar. Las rutas privadas mandan el token en `Authorization: Bearer`, y las públicas no lo mandan. Si el backend responde 401 en un pedido privado, se despacha `logout` y se manda a `/ingreso`, aunque la acción se haya hecho desde una página pública. «Salir» también vacía la cesta.
 
 ## Limitaciones conocidas del backend
 

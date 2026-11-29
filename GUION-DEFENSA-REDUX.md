@@ -28,7 +28,7 @@ Cada slice tiene `loading` y `error` globales y los nombres del dominio (no `ite
 - **Crear:** el formulario hace `dispatch(createCategoria({ description, token }))` y se cierra al instante, sin `.then`, `await` ni `.unwrap()`. El backend devuelve solo la categoría creada y el reducer hace `state.categorias = [...state.categorias, action.payload]`. **Sin otro GET.**
 - **Editar:** `updateCategoria` devuelve la categoría editada; el reducer busca con `findIndex` por id y, si da distinto de `-1`, la reemplaza.
 - **Borrar:** `deleteCategoria` devuelve el id (el backend responde `data: null`); el reducer hace `filter`.
-- **Errores:** las escrituras no tocan `loading` (la lista no desaparece mientras se guarda). Su error va en `errorEscritura`; `Admin` lo traduce a un texto fijo según el código (409, 403, 404) y lo muestra en un `Alert`. Un 401 lo detecta un efecto y cierra la sesión.
+- **Errores:** las escrituras no tocan `loading` (la lista no desaparece mientras se guarda). Su error va en `errorEscritura`; `Admin` lo traduce a un texto fijo según el código (409, 403, 404) y lo muestra en un `Alert`. El 409 cambia según la operación (nombre repetido o categoría asignada a un plato): la vista recuerda cuál fue la última en un `useState`. Un 401 lo detecta un efecto y cierra la sesión.
 
 ## 3 bis. Recorrido de la cesta (solo CLIENTE)
 
@@ -37,7 +37,7 @@ Cada slice tiene `loading` y `error` globales y los nombres del dominio (no `ite
 - **Quitar:** el backend responde `data: null`; el reducer hace `filter` por id y recalcula el total con `reduce`.
 - **Vaciar y checkout:** `clearCarrito` deja la cesta sin ítems. El checkout ya la vacía en el backend, así que se despacha `carritoVaciado` (acción síncrona) sin pedir nada.
 - **Cerrar sesión:** el slice escucha `logout` y vuelve a `initialState`.
-- **Errores:** sin `rejectWithValue`; `App` traduce el código (400: sin stock o plato no disponible; 403; 404; sin conexión) y un 401 cierra la sesión.
+- **Errores:** sin `rejectWithValue`; `App` traduce el código (400 y 409: sin stock o plato no disponible; 403; 404; sin conexión) y un 401 cierra la sesión y manda a `/ingreso`.
 
 ## 4. Por qué no hay Redux Persist ni `localStorage`
 
