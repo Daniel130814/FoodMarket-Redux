@@ -31,7 +31,7 @@ const pedirLista = (ruta, signal) =>
     .then(leerRespuesta)
     .then((data) => data ?? [])
 
-// Props: onAdd (agregar a la cesta de App; solo se reenvía a cada PlatoCard).
+// Props: onAdd (agregar a la cesta, lo resuelve App; solo se reenvía a cada PlatoCard).
 function PerfilChef({ onAdd }) {
   const navigate = useNavigate()
 

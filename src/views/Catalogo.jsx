@@ -44,7 +44,7 @@ const validarPrecios = (filtros) => {
   return null
 }
 
-// Props: onAdd (agregar a la cesta de App; solo se reenvía a cada PlatoCard).
+// Props: onAdd (agregar a la cesta, lo resuelve App; solo se reenvía a cada PlatoCard).
 function Catalogo({ onAdd }) {
   // Los platos y las categorías vienen del store. Si las categorías fallan, solo se avisa debajo de los chips.
   const dispatch = useDispatch()

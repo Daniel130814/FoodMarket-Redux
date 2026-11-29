@@ -29,7 +29,7 @@ const leerRespuesta = (response) =>
     return cuerpo.data
   })
 
-// Props: onAdd (agregar a la cesta de App; la vista solo avisa y App decide si se puede); onSesionVencida (401) y
+// Props: onAdd (agregar a la cesta, lo resuelve App; la vista solo avisa y App decide si se puede); onSesionVencida (401) y
 // onAviso (Toast): para que el ADMIN elimine reseñas.
 function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
   // Ojo: el id de la URL es un string.

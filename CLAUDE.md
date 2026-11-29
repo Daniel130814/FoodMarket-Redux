@@ -99,7 +99,7 @@
   - Rutas privadas: header `Authorization: Bearer ${token}`, con el token tomado del store. Rutas públicas (catálogo, detalle, categorías, reseñas): **no mandar el token**, porque uno vencido da 401 incluso en rutas públicas.
   - El rol **no** viene dentro del JWT: se usa el `role` de la respuesta de login.
   - 401 en ruta privada → `dispatch(logout())` y `navigate('/ingreso')` (por defecto, pendiente de confirmar: decisión #10). 403 → mensaje de falta de permisos.
-  - Logout: el reducer `logout` deja `state.auth` en su estado inicial, y se limpia también la cesta. **Nunca** borrar el token al desmontar una vista (desmontar no es cerrar sesión).
+  - Logout: el reducer `logout` deja `state.auth` en su estado inicial, y `carritoSlice` lo escucha para vaciar la cesta. **Nunca** borrar el token al desmontar una vista (desmontar no es cerrar sesión).
   - React Strict Mode ejecuta los efectos dos veces en desarrollo: es inofensivo para los GET (en Redux se ven dos `pending`/`fulfilled` en DevTools) y es la razón por la que los POST nunca van en efectos.
 
 ### 3.10 Qué evalúa la profesora
@@ -392,7 +392,7 @@ Sin `cargandoSesion`: como la sesión no se restaura al recargar, no hay un esta
 
 ### 6.2 Con `fetch` (lo que todavía no migró a Redux)
 
-> **Cómo se aplican hoy:** el bloque `response.json().then((cuerpo) => ...)` de las plantillas va definido **una sola vez** arriba de cada archivo como `const leerRespuesta = (response) => ...` y se usa como `.then(leerRespuesta)` en todos sus `fetch` (sin archivos compartidos: decisión #3). En `App.jsx` el `.catch` repetido de las escrituras también está en una función, `manejarFallo`. Excepciones a propósito: el `DELETE /platos/{id}` de `MisPublicaciones` lee `cuerpo.message` (no `data`) para saber si el plato se borró o quedó pausado, y el efecto de la cesta de `App` repite el 401 en línea porque `manejarFallo` no puede ir en sus dependencias.
+> **Cómo se aplican hoy:** el bloque `response.json().then((cuerpo) => ...)` de las plantillas va definido **una sola vez** arriba de cada archivo como `const leerRespuesta = (response) => ...` y se usa como `.then(leerRespuesta)` en todos sus `fetch` (sin archivos compartidos: decisión #3). `App.jsx` ya no usa `fetch`: la cesta está en `carritoSlice` (paso 23). Excepciones a propósito: el `DELETE /platos/{id}` de `MisPublicaciones` lee `cuerpo.message` (no `data`) para saber si el plato se borró o quedó pausado.
 
 **GET al montar la vista**
 
@@ -623,10 +623,10 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 22.2 Este `CLAUDE.md`. Pendiente: `README` y `GUION-DEFENSA-REDUX.md` (7.2 y 7.3).
   - **Carrito y orden de compra: evaluados, no migrados** (la cesta vive en `App.jsx` con `useState`; migrarla toca `App`, 8 vistas y el `Header`, y "Volver a pedir" no tiene equivalente en el material de la profesora). Se decide con ella.
   - **Sin probar:** Redux DevTools (lo confirma Daniel en su Chrome), el globito del `Header` con pedidos pendientes, el borrado de reseñas tras el cambio de nombres, el 403 de categorías con otro rol y el backend caído en una escritura.
-- [ ] **23 Cesta en Redux (29/11)**, en la rama `carrito-redux`; excepción aprobada por Daniel a "nada nuevo después del 27/11". Un commit por sub-paso:
+- [ ] **23 Cesta en Redux (29/11, falta la prueba con el backend real)**, en la rama `carrito-redux`; excepción aprobada por Daniel a "nada nuevo después del 27/11". Un commit por sub-paso:
   - [x] 23.1 `carritoSlice` con los cinco thunks y `carritoVaciado`, registrado en `store.js` como `carrito` (todavía sin usar).
   - [x] 23.2 `App`, `Header`, `Carrito` y `Checkout` pasan al store, en un solo commit (separado, la cesta quedaría en dos lugares). Probado en el navegador **contra un backend simulado** (el real estaba caído): agregar, 400 de stock, cantidad, quitar, vaciar, "Volver a pedir" mixto, checkout, 401, logout y reingreso, y sin conexión; sin `GET /carrito` después de escribir. **Falta probarlo con el backend real y ver Redux DevTools.**
-  - [ ] 23.3 Limpieza, pruebas y documentación (`README`, `GUION-DEFENSA-REDUX.md` y este archivo).
+  - [x] 23.3 Comentarios, `README`, `GUION-DEFENSA-REDUX.md` y este archivo.
 
 **`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel); la foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) sigue sin probarse desde el front. **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.
 

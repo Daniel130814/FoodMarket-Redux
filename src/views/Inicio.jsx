@@ -31,7 +31,7 @@ const leerRespuesta = (response) =>
     return cuerpo.data
   })
 
-// Props: onAdd (agregar a la cesta de App; solo se reenvía a cada PlatoCard).
+// Props: onAdd (agregar a la cesta, lo resuelve App; solo se reenvía a cada PlatoCard).
 function Inicio({ onAdd }) {
   const navigate = useNavigate()
   const dispatch = useDispatch()
