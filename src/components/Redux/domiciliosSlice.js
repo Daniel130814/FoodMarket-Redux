@@ -1,7 +1,7 @@
 // Domicilios del cliente en Redux (rutas privadas): GET /domicilios y alta (POST), para el checkout.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
-import { logout } from "./authSlice";
+import { login, logout, register } from "./authSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -64,8 +64,10 @@ const domiciliosSlice = createSlice({
       .addCase(createDomicilio.rejected, (state, action) => {
         state.errorEscritura = action.error.message;
       })
-      // Al cerrar sesión se vacían: son datos de este cliente.
-      .addCase(logout, () => initialState);
+      // Se vacían al cerrar sesión y otra vez al ingresar: un pedido que respondió tarde pudo dejar un 401 viejo.
+      .addCase(logout, () => initialState)
+      .addCase(login.fulfilled, () => initialState)
+      .addCase(register.fulfilled, () => initialState);
   },
 });
 

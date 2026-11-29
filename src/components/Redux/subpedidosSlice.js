@@ -1,7 +1,7 @@
 // Subpedidos del chef en Redux (GET privado): alimenta el dashboard de ventas. Pedidos recibidos sigue con su fetch.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
-import { logout } from "./authSlice";
+import { login, logout, register } from "./authSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -37,8 +37,11 @@ const subpedidosSlice = createSlice({
         state.loading = false;
         state.error = action.error.message;
       })
-      // Al cerrar sesión se vacían: el próximo chef no ve las ventas del anterior.
-      .addCase(logout, () => initialState);
+      // Se vacían al cerrar sesión (el próximo chef no ve las ventas del anterior) y otra vez al ingresar: un pedido
+      // que respondió tarde pudo dejar un 401 viejo.
+      .addCase(logout, () => initialState)
+      .addCase(login.fulfilled, () => initialState)
+      .addCase(register.fulfilled, () => initialState);
   },
 });
 

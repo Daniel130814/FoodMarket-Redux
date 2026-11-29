@@ -1,6 +1,6 @@
 // Mis pedidos (/pedidos, CLIENTE): pedidos en curso y anteriores; permite cancelar los pendientes, pagar y reseñar.
 import { useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import PedidosLista from '../components/pedidos/PedidosLista'
 import Tabs from '../components/comunes/Tabs'
 import Dialog from '../components/comunes/Dialog'
@@ -8,6 +8,8 @@ import ResenaDialog from '../components/pedidos/ResenaDialog'
 import PagoDialog from '../components/pedidos/PagoDialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
+import Alert from '../components/comunes/Alert'
+import { cancelarPedido, fetchPedidos } from '../components/Redux/pedidosSlice'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -34,6 +36,23 @@ const pedirPrivado = (ruta, token) =>
     .then(leerRespuesta)
     .then((data) => data ?? [])
 
+// Texto fijo para el error al cancelar un pedido (el mensaje de Axios termina en el código HTTP).
+const mensajeCancelacion = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('409')) {
+    return 'Solo se puede cancelar un pedido que está pendiente de confirmación.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para cancelar este pedido.'
+  }
+  if (error.includes('404')) {
+    return 'El pedido ya no existe.'
+  }
+  return 'No pudimos cancelar el pedido.'
+}
+
 // Estado del pedido -> texto para el cliente. CANCELADO no está: se muestra aparte, con su propio badge.
 const ETIQUETAS_ESTADO = {
   PENDIENTE: 'Pendiente de confirmación',
@@ -54,13 +73,20 @@ const PASOS_SEGUIMIENTO = ORDEN_ESTADOS.map((estado) => ({ estado, etiqueta: ETI
 function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
-  const [pedidos, setPedidos] = useState([])
+  // Los pedidos vienen del store; errorEscritura es el error de la última cancelación.
+  const dispatch = useDispatch()
+  const {
+    pedidos,
+    loading: cargandoPedidos,
+    error: errorPedidos,
+    errorEscritura,
+  } = useSelector((state) => state.pedidos)
 
   // Un pedido puede tener varios pagos (uno rechazado y un reintento).
   const [pagos, setPagos] = useState([])
 
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
+  const [cargandoPagos, setCargandoPagos] = useState(true)
+  const [errorPagos, setErrorPagos] = useState(null)
 
   const [pestana, setPestana] = useState('curso')
 
@@ -83,28 +109,40 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
   // Platos ya reseñados: la API no tiene "mis reseñas", así que se anotan los de esta sesión y los que dieron 409.
   const [platosResenados, setPlatosResenados] = useState([])
 
-  // Al abrir: GET /orders y GET /pagos juntos (Promise.all).
+  // Al abrir: los pedidos del cliente.
   useEffect(() => {
-    Promise.all([pedirPrivado('/orders', token), pedirPrivado('/pagos', token)])
-      .then(([listaPedidos, listaPagos]) => {
-        setPedidos(listaPedidos)
-        setPagos(listaPagos)
-      })
+    dispatch(fetchPedidos({ token }))
+  }, [dispatch, token])
+
+  // Al abrir: GET /pagos.
+  useEffect(() => {
+    pedirPrivado('/pagos', token)
+      .then((listaPagos) => setPagos(listaPagos))
       .catch((fallo) => {
         if (fallo.status === 401) {
           onSesionVencida()
           return
         }
-        setError(mensajeDe(fallo))
+        setErrorPagos(mensajeDe(fallo))
       })
-      .finally(() => setCargando(false))
+      .finally(() => setCargandoPagos(false))
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  if (cargando) {
+  // Un 401 al pedir o cancelar pedidos (token vencido) cierra la sesión.
+  useEffect(() => {
+    if ([errorPedidos, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorPedidos, errorEscritura])
+
+  if (cargandoPedidos || cargandoPagos) {
     return <LoadingState message="Cargando tus pedidos..." />
   }
+  const error = errorPedidos ?? errorPagos
   if (error !== null) {
     return <ErrorState message={error} />
   }
@@ -128,27 +166,10 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
     { id: 'anteriores', label: 'Anteriores', count: anteriores.length },
   ]
 
-  // Cancela un pedido (PATCH /orders/{id}/cancelar). Solo los PENDIENTE (si no, 409); el backend repone el stock.
+  // Cancela un pedido. Solo los PENDIENTE (si no, 409); el backend repone el stock y el slice reemplaza el pedido.
   const confirmarCancelacion = () => {
-    const pedidoId = pedidoACancelarId
+    dispatch(cancelarPedido({ id: pedidoACancelarId, token }))
     setPedidoACancelarId(null)
-
-    fetch(`${API_URL}/orders/${pedidoId}/cancelar`, {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${token}` }, // ruta privada, sin body
-    })
-      .then(leerRespuesta)
-      .then((cancelado) => {
-        setPedidos((actuales) => actuales.map((pedido) => (pedido.id === cancelado.id ? cancelado : pedido)))
-        onAviso(`Cancelaste el pedido n.º ${pedidoId}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
   }
 
   const abrirPago = (pedidoId) => {
@@ -244,6 +265,12 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
       <p className="mt-3 max-w-xl text-body-md text-on-surface-variant">
         Seguí lo que se está cocinando y revisá tus pedidos anteriores.
       </p>
+
+      {errorEscritura !== null && (
+        <div className="mt-6">
+          <Alert title="No pudimos cancelar el pedido" messages={[mensajeCancelacion(errorEscritura)]} />
+        </div>
+      )}
 
       <div className="mt-10">
         <Tabs tabs={pestanas} activeId={pestana} onChange={setPestana} label="Pedidos" />

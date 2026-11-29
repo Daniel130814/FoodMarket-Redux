@@ -11,6 +11,7 @@ import Alert from '../components/comunes/Alert'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { createDomicilio, fetchDomicilios } from '../components/Redux/domiciliosSlice'
+import { createPedido } from '../components/Redux/pedidosSlice'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -45,6 +46,23 @@ const mensajeDomicilio = (error) => {
   return 'No pudimos guardar el domicilio.'
 }
 
+// Texto fijo para el error al confirmar el pedido. El backend usa 400 tanto sin stock como con un plato no publicado.
+const mensajeCheckout = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400') || error.includes('409')) {
+    return 'Algún plato no tiene stock suficiente o ya no está disponible. Revisá tu cesta.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para usar ese domicilio o confirmar este pedido.'
+  }
+  if (error.includes('404')) {
+    return 'El domicilio o algún plato de tu cesta ya no existe.'
+  }
+  return 'No pudimos confirmar tu pedido.'
+}
+
 const FORM_VACIO = {
   calle: '',
   numero: '',
@@ -72,6 +90,8 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   // Los domicilios vienen del store; errorEscritura es el error del último alta.
   const dispatch = useDispatch()
   const { domicilios, loading: cargando, error, errorEscritura } = useSelector((state) => state.domicilios)
+  // Error del checkout en el store: acá solo se mira para el 401.
+  const errorPedido = useSelector((state) => state.pedidos.errorEscritura)
 
   const [domicilioElegidoId, setDomicilioElegidoId] = useState(null)
 
@@ -94,14 +114,14 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
     dispatch(fetchDomicilios({ token }))
   }, [dispatch, token])
 
-  // Un 401 al pedir o guardar domicilios (token vencido) cierra la sesión.
+  // Un 401 al pedir o guardar domicilios, o al confirmar (token vencido), cierra la sesión.
   useEffect(() => {
-    if ([error, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+    if ([error, errorEscritura, errorPedido].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
       onSesionVencida()
     }
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, errorEscritura])
+  }, [error, errorEscritura, errorPedido])
 
   if (cargando || cargandoCarrito) {
     return <LoadingState message="Cargando tus domicilios..." />
@@ -164,54 +184,46 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
     cancelarForm()
   }
 
-  // Confirma el pedido (POST /carrito/checkout): el backend valida y descuenta el stock, arma un subpedido por chef
+  // Confirma el pedido (checkout): el backend valida y descuenta el stock, arma un subpedido por chef
   // y vacía la cesta del servidor. Con el pedido creado registra el pago (POST /pagos/createPago): queda PENDIENTE
   // hasta que lo apruebe un ADMIN. Si el pago falla, el pedido ya existe y se puede pagar desde Mis pedidos.
   const confirmar = () => {
     setConfirmando(true)
     setConflictos([])
 
-    fetch(`${API_URL}/carrito/checkout`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ domicilioEntregaId: domicilioElegidoId }),
-    })
-      .then(leerRespuesta)
-      .then((pedido) => {
-        onPedidoCreado(pedido)
-        return fetch(`${API_URL}/pagos/createPago`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`, // ruta privada
-          },
-          body: JSON.stringify({ medioPago, pedidoId: pedido.id }),
-        })
-          .then(leerRespuesta)
-          .then(() => {
-            onAviso(`Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`)
-            navigate('/pedidos')
-          })
-          .catch((fallo) => {
-            if (fallo.status === 401) {
-              onSesionVencida()
-              return
-            }
-            onAviso(`Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajeDe(fallo)} Podés pagarlo desde Mis pedidos.`, 'error')
-            navigate('/pedidos')
-          })
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setConflictos([mensajeDe(fallo)])
+    // .then porque el pago necesita el id del pedido recién creado.
+    dispatch(createPedido({ domicilioEntregaId: domicilioElegidoId, token })).then((resultado) => {
+      if (resultado.error !== undefined) {
+        // El 401 lo resuelve el efecto de arriba.
+        setConflictos([mensajeCheckout(resultado.error.message)])
         setConfirmando(false)
+        return
+      }
+
+      const pedido = resultado.payload
+      onPedidoCreado()
+      fetch(`${API_URL}/pagos/createPago`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`, // ruta privada
+        },
+        body: JSON.stringify({ medioPago, pedidoId: pedido.id }),
       })
+        .then(leerRespuesta)
+        .then(() => {
+          onAviso(`Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`)
+          navigate('/pedidos')
+        })
+        .catch((fallo) => {
+          if (fallo.status === 401) {
+            onSesionVencida()
+            return
+          }
+          onAviso(`Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajeDe(fallo)} Podés pagarlo desde Mis pedidos.`, 'error')
+          navigate('/pedidos')
+        })
+    })
   }
 
   return (
