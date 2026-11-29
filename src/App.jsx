@@ -283,10 +283,7 @@ function App() {
               path="/pedidos-recibidos"
               element={protegida(
                 ['CHEF'],
-                <PedidosRecibidos
-                  onSesionVencida={sesionVencida}
-                  onAviso={avisar}
-                />
+                <PedidosRecibidos onSesionVencida={sesionVencida} />
               )}
             />
             <Route

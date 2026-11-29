@@ -1,30 +1,30 @@
 // Pedidos recibidos (/pedidos-recibidos, solo CHEF): sus subpedidos (uno por chef en cada pedido), que avanza paso a paso.
 import { useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import SubPedidoCard from '../components/pedidos/SubPedidoCard'
 import Tabs from '../components/comunes/Tabs'
 import Dialog from '../components/comunes/Dialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
+import Alert from '../components/comunes/Alert'
+import { fetchSubpedidosChef, updateEstadoSubpedido } from '../components/Redux/subpedidosSlice'
 
-const API_URL = import.meta.env.VITE_API_URL
-
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
+// Texto fijo para el error al avanzar un pedido (el mensaje de Axios termina en el código HTTP).
+const mensajeAvance = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('409')) {
+    return 'Este pedido no admite ese cambio de estado: puede estar cancelado o sin el pago aprobado.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos sobre este pedido.'
+  }
+  if (error.includes('404')) {
+    return 'El pedido ya no existe.'
+  }
+  return 'No pudimos actualizar el pedido.'
+}
 
 // Estado -> texto, igual que ve el cliente. CANCELADO no está: se muestra aparte, con su propio badge.
 const ETIQUETAS_ESTADO = {
@@ -48,37 +48,38 @@ const ACCIONES = {
   ENVIADO: { siguiente: 'ENTREGADO', boton: 'Marcar entregado' },
 }
 
-// Props: onSesionVencida (401), onAviso (Toast). El token y el userId (en la API el chefId es el id del usuario) salen del store.
-function PedidosRecibidos({ onSesionVencida, onAviso }) {
+// Props: onSesionVencida (401). El token y el userId (en la API el chefId es el id del usuario) salen del store.
+function PedidosRecibidos({ onSesionVencida }) {
   // Token y userId del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
   const userId = useSelector((state) => state.auth.user?.userId)
-  const [subPedidos, setSubPedidos] = useState([])
-
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
+  // Los subpedidos vienen del store; errorEscritura es el error del último avance.
+  const dispatch = useDispatch()
+  const {
+    subpedidos: subPedidos,
+    loading: cargando,
+    error,
+    errorEscritura,
+  } = useSelector((state) => state.subpedidos)
 
   const [pestana, setPestana] = useState('curso')
 
   // Diálogo de confirmación: el subpedido a avanzar, o null si está cerrado.
   const [subPedidoAAvanzar, setSubPedidoAAvanzar] = useState(null)
 
-  // Al abrir: GET /subpedidos/chef/{userId} (un chef solo puede pedir los suyos; si no, 403).
+  // Al abrir: los subpedidos del chef (un chef solo puede pedir los suyos; si no, 403).
   useEffect(() => {
-    fetch(`${API_URL}/subpedidos/chef/${userId}`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(leerRespuesta)
-      .then((data) => setSubPedidos(data ?? [])) // lista vacía llega como null
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setError(mensajeDe(fallo))
-      })
-      .finally(() => setCargando(false))
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
+    dispatch(fetchSubpedidosChef({ token, userId }))
+  }, [dispatch, token, userId])
+
+  // Un 401 al pedir o avanzar (token vencido) cierra la sesión.
+  useEffect(() => {
+    if ([error, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, userId])
+  }, [error, errorEscritura])
 
   if (cargando) {
     return <LoadingState message="Cargando tus pedidos recibidos..." />
@@ -87,32 +88,11 @@ function PedidosRecibidos({ onSesionVencida, onAviso }) {
     return <ErrorState message={error} />
   }
 
-  // Avanza el subpedido (PATCH /subpedidos/{id}/estado). El diálogo se cierra enseguida para que un segundo clic no repita la acción.
+  // Avanza el subpedido. El diálogo se cierra enseguida para que un segundo clic no repita la acción; el slice lo reemplaza.
   const confirmarAvance = () => {
-    const subPedido = subPedidoAAvanzar
-    const siguiente = ACCIONES[subPedido.estado].siguiente
+    const siguiente = ACCIONES[subPedidoAAvanzar.estado].siguiente
+    dispatch(updateEstadoSubpedido({ id: subPedidoAAvanzar.id, estado: siguiente, token }))
     setSubPedidoAAvanzar(null)
-
-    fetch(`${API_URL}/subpedidos/${subPedido.id}/estado`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ estado: siguiente }),
-    })
-      .then(leerRespuesta)
-      .then((avanzado) => {
-        setSubPedidos((actuales) => actuales.map((s) => (s.id === avanzado.id ? avanzado : s)))
-        onAviso(`El pedido n.º ${avanzado.pedidoId} ahora está: ${ETIQUETAS_ESTADO[avanzado.estado]}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
   }
 
   // De más nuevo a más viejo por la fecha del pedido (empata el id; se ordena una copia) y separados en curso y anteriores.
@@ -132,6 +112,12 @@ function PedidosRecibidos({ onSesionVencida, onAviso }) {
       <p className="mt-3 max-w-xl text-body-md text-on-surface-variant">
         Los platos que te pidieron. Avanzá cada pedido a medida que lo cocinás y lo entregás.
       </p>
+
+      {errorEscritura !== null && (
+        <div className="mt-6">
+          <Alert title="No pudimos avanzar el pedido" messages={[mensajeAvance(errorEscritura)]} />
+        </div>
+      )}
 
       <div className="mt-10">
         <Tabs tabs={pestanas} activeId={pestana} onChange={setPestana} label="Pedidos recibidos" />
