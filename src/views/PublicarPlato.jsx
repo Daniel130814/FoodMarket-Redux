@@ -13,29 +13,27 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchCategorias } from '../components/Redux/categoriasSlice'
 import { fetchIngredientes } from '../components/Redux/ingredientesSlice'
+import { createPlato, fetchPlatoPropio, updatePlato, uploadImagenPlato } from '../components/Redux/platosSlice'
 
-const API_URL = import.meta.env.VITE_API_URL
-
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
-
-// GET de un plato. Lleva el token aunque la ruta es pública: un BORRADOR o PAUSADO solo se le devuelve a su dueño.
-const pedirPlato = (platoId, token, signal) =>
-  fetch(`${API_URL}/platos/${platoId}`, { headers: { Authorization: `Bearer ${token}` }, signal }).then(leerRespuesta)
+// Texto fijo para el error al guardar (el mensaje de Axios termina en el código HTTP). paso: 'plato' (el primer
+// guardado) o 'imagenes' (subir las fotos y publicar, con el plato ya guardado).
+const mensajeGuardado = (error, paso) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400')) {
+    return paso === 'imagenes'
+      ? 'Alguna imagen no es válida: tienen que ser JPG, PNG o WEBP de hasta 5 MB.'
+      : 'Revisá los datos del plato: publicado necesita una imagen y no se pueden repetir ingredientes.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos sobre este plato.'
+  }
+  if (error.includes('404')) {
+    return 'El plato, una categoría o un ingrediente ya no existe.'
+  }
+  return 'No pudimos guardar el plato.'
+}
 
 // Formatos y tamaño máximo de las imágenes subidas (ENDPOINTS.md 3.3); se validan acá para avisar antes de subir.
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
@@ -43,25 +41,6 @@ const MAX_BYTES_IMAGEN = 5 * 1024 * 1024
 
 // true si el archivo tiene un formato permitido y no pasa los 5 MB.
 const esImagenValida = (archivo) => TIPOS_IMAGEN.includes(archivo.type) && archivo.size <= MAX_BYTES_IMAGEN
-
-// Sube una imagen (POST /platos/{id}/imagenes, multipart, campo "file") y devuelve el plato actualizado.
-// No se escribe el Content-Type: el navegador lo arma con el boundary; si se pone a mano el backend no lee el archivo.
-const subirImagen = (platoId, archivo, token) => {
-  const cuerpo = new FormData()
-  cuerpo.append('file', archivo)
-  return fetch(`${API_URL}/platos/${platoId}/imagenes`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` }, // ruta privada (sin Content-Type, ver arriba)
-    body: cuerpo,
-  }).then(leerRespuesta)
-}
-
-// Sube varias imágenes una por una (no en paralelo: dos subidas a la vez podrían pisarse la lista de URLs).
-const subirImagenes = (plato, archivos, token) =>
-  archivos.reduce(
-    (cadena, archivo) => cadena.then((actual) => subirImagen(actual.id, archivo, token)),
-    Promise.resolve(plato)
-  )
 
 // Formulario vacío de un plato nuevo (borrador). Los números van como texto y se pasan a número al enviar.
 const FORM_VACIO = {
@@ -126,13 +105,14 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
   const { id } = useParams()
   const editando = id !== undefined
 
-  // Plato que se edita (null hasta que responde el backend) y si dijo 404.
-  const [plato, setPlato] = useState(null)
-  const [platoNoExiste, setPlatoNoExiste] = useState(false)
+  // El plato que se edita viene del store, con su error; errorEscritura es el del último guardado.
+  const { platoPropio: plato, error, errorEscritura } = useSelector((state) => state.platos)
+  // 404: el plato no existe o es de otro chef (no es una falla, es "no disponible").
+  const platoNoExiste = error !== null && error.includes('404')
 
   // platoAEditar: el plato solo si es de este chef (GET /platos/{id} también devuelve los públicos de otros: daría 403).
   const platoCargado = plato !== null && String(plato.id) === id
-  const cargandoPlato = editando && !platoCargado && !platoNoExiste
+  const cargandoPlato = editando && !platoCargado && error === null
   const platoAEditar = platoCargado && plato.chefId === userId ? plato : undefined
 
   // Lo que el chef escribió, o null si no tocó nada. No se inicializa con el plato: en el primer render puede faltar.
@@ -148,10 +128,7 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
   const { categorias, loading: cargandoCategorias, error: errorCategorias } = useSelector((state) => state.categorias)
   const { ingredientes, loading: cargandoIngredientes, error: errorIngredientes } = useSelector((state) => state.ingredientes)
 
-  // Error al pedir el plato a editar.
-  const [error, setError] = useState(null)
-
-  // Guardado en curso (evita el doble envío) y error del backend.
+  // Guardado en curso (evita el doble envío) y error del guardado.
   const [guardando, setGuardando] = useState(false)
   const [errorGuardar, setErrorGuardar] = useState(null)
 
@@ -164,43 +141,28 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
     dispatch(fetchIngredientes())
   }, [dispatch])
 
-  // GET /platos/{id} al editar (sirve con F5 y con borradores o pausados). Se salta al crear.
+  // El plato a editar (sirve con borradores y pausados). Se salta al crear.
   useEffect(() => {
-    if (!editando) {
-      return
+    if (editando) {
+      dispatch(fetchPlatoPropio({ id, token }))
     }
+  }, [dispatch, editando, id, token])
 
-    // Se cancela si salimos de la vista o cambia el id antes de que responda.
-    const controlador = new AbortController()
-
-    pedirPlato(id, token, controlador.signal)
-      .then((data) => setPlato(data))
-      .catch((fallo) => {
-        if (fallo.name === 'AbortError') {
-          return
-        }
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // 404: no existe o es de otro chef; cualquier otro error va a ErrorState.
-        if (fallo.status === 404) {
-          setPlatoNoExiste(true)
-          return
-        }
-        setError(mensajeDe(fallo))
-      })
-
-    return () => controlador.abort()
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
+  // Un 401 al pedir o guardar el plato (token vencido) cierra la sesión.
+  useEffect(() => {
+    if ([error, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, token])
+  }, [error, errorEscritura])
 
   if (cargandoCategorias || cargandoIngredientes || cargandoPlato) {
     return <LoadingState message="Cargando el formulario..." />
   }
   // Un catálogo que falla corta todo, como antes: sin categorías el PUT las borraría del plato.
-  const errorPantalla = error ?? errorCategorias ?? errorIngredientes
+  const errorDelPlato = editando && !platoNoExiste ? error : null
+  const errorPantalla = errorDelPlato ?? errorCategorias ?? errorIngredientes
   if (errorPantalla !== null) {
     return <ErrorState message={errorPantalla} />
   }
@@ -275,6 +237,33 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
     setDatos({ ...datos, ingredientes: datos.ingredientes.filter((_, i) => i !== posicion) })
   }
 
+  // Sube las imágenes una por una (en paralelo podrían pisarse la lista de URLs). Devuelve el resultado del último
+  // pedido; si uno falla, no se mandan los siguientes.
+  const subirImagenes = (guardado) =>
+    archivos.reduce(
+      (cadena, archivo) =>
+        cadena.then((anterior) =>
+          anterior.error !== undefined ? anterior : dispatch(uploadImagenPlato({ id: guardado.id, archivo, token })),
+        ),
+      Promise.resolve({ payload: guardado }),
+    )
+
+  // El plato ya existe pero falló una foto o la publicación.
+  const falloDespuesDeGuardar = (guardado, mensaje) => {
+    // Con 401 el efecto de arriba cierra la sesión.
+    if (mensaje.includes('401')) {
+      return
+    }
+    setGuardando(false)
+    if (editando) {
+      setErrorGuardar(mensajeGuardado(mensaje, 'imagenes'))
+      return
+    }
+    // Pasa a /publicar/{id} para que Guardar lo edite y no lo duplique. La vista no se desmonta.
+    onAviso(`Creamos el plato, pero no pudimos terminar de cargar las imágenes. ${mensajeGuardado(mensaje, 'imagenes')}`, 'error')
+    navigate(`/publicar/${guardado.id}`, { replace: true })
+  }
+
   // Envío: valida y arma el PlatoRequest. Siempre con TODOS los campos, porque el PUT reemplaza el plato entero.
   const handleSubmit = (event) => {
     event.preventDefault()
@@ -305,60 +294,39 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
       datos.estado === 'PUBLICADO' && archivos.length > 0 && platoRequest.imagenesUrls.length === 0
     const primerPedido = publicarSoloConArchivos ? { ...platoRequest, estado: 'BORRADOR' } : platoRequest
 
-    // Guardar en tiempos: 1) crear (POST) o editar (PUT) el plato, 2) subir los archivos uno por uno,
-    // 3) solo si hacía falta (publicarSoloConArchivos), un PUT final con PUBLICADO y las imágenes resultantes.
+    // Guardar en tiempos: 1) crear o editar el plato, 2) subir los archivos uno por uno, 3) solo si hacía falta
+    // (publicarSoloConArchivos), una edición final con PUBLICADO y las imágenes resultantes. Cada paso necesita el
+    // resultado del anterior: por eso los .then.
     setGuardando(true)
     setErrorGuardar(null)
-    fetch(editando ? `${API_URL}/platos/${platoAEditar.id}` : `${API_URL}/platos/createPlato`, {
-      method: editando ? 'PUT' : 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify(primerPedido),
-    })
-      .then(leerRespuesta)
-      .then((guardado) =>
-        subirImagenes(guardado, archivos, token)
-          .then((conImagenes) =>
-            publicarSoloConArchivos
-              ? fetch(`${API_URL}/platos/${guardado.id}`, {
-                  method: 'PUT',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`, // ruta privada
-                  },
-                  body: JSON.stringify({ ...platoRequest, imagenesUrls: conImagenes.imagenesUrls }),
-                }).then(leerRespuesta)
-              : conImagenes
-          )
-          // Si falla algo después de guardar el plato, el error lleva su id para no duplicarlo al reintentar.
-          .catch((fallo) => {
-            fallo.platoId = guardado.id
-            throw fallo
-          })
-      )
-      .then((resultado) => {
-        // Vuelve a la lista: Mis publicaciones se monta de nuevo y pide sus platos.
-        onAviso(editando ? `Guardaste los cambios de ${resultado.nombre}` : `Creaste ${resultado.nombre}`)
-        navigate('/mis-publicaciones')
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // El plato se creó pero falló la subida o la publicación: pasa a /publicar/{id} para que Guardar lo edite.
-        if (!editando && fallo.platoId !== undefined) {
-          onAviso(`Creamos el plato, pero no pudimos terminar de cargar las imágenes: ${mensajeDe(fallo)}`, 'error')
-          // Cambiar de /publicar a /publicar/:id no desmonta la vista: hay que volver a habilitar Guardar.
-          setGuardando(false)
-          navigate(`/publicar/${fallo.platoId}`, { replace: true })
-          return
-        }
-        setErrorGuardar(mensajeDe(fallo))
+    dispatch(
+      editando ? updatePlato({ id: platoAEditar.id, datos: primerPedido, token }) : createPlato({ datos: primerPedido, token }),
+    ).then((resultado) => {
+      if (resultado.error !== undefined) {
+        setErrorGuardar(mensajeGuardado(resultado.error.message, 'plato'))
         setGuardando(false)
-      })
+        return
+      }
+      const guardado = resultado.payload
+
+      subirImagenes(guardado)
+        .then((subida) => {
+          if (subida.error !== undefined || !publicarSoloConArchivos) {
+            return subida
+          }
+          const datosFinales = { ...platoRequest, imagenesUrls: subida.payload.imagenesUrls }
+          return dispatch(updatePlato({ id: guardado.id, datos: datosFinales, token }))
+        })
+        .then((final) => {
+          if (final.error !== undefined) {
+            falloDespuesDeGuardar(guardado, final.error.message)
+            return
+          }
+          // Vuelve a la lista: Mis publicaciones se monta de nuevo y pide sus platos.
+          onAviso(editando ? `Guardaste los cambios de ${final.payload.nombre}` : `Creaste ${final.payload.nombre}`)
+          navigate('/mis-publicaciones')
+        })
+    })
   }
 
   return (

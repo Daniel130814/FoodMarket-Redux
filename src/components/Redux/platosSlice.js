@@ -108,7 +108,57 @@ export const deletePlato = createAsyncThunk(
   },
 );
 
-// Reemplaza en misPlatos el plato que devolvió el backend (sirve para los cuatro cambios).
+// El plato que se edita: con token, porque un BORRADOR o PAUSADO solo se le devuelve a su dueño.
+export const fetchPlatoPropio = createAsyncThunk(
+  "platos/fetchPlatoPropio",
+  async ({ id, token }) => {
+    const { data: cuerpo } = await axios.get(`${API_URL}/platos/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return cuerpo.data;
+  },
+);
+
+// datos: el PlatoRequest completo.
+export const createPlato = createAsyncThunk(
+  "platos/createPlato",
+  async ({ datos, token }) => {
+    const { data: cuerpo } = await axios.post(
+      `${API_URL}/platos/createPlato`,
+      datos,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data; // solo el plato creado, no la lista
+  },
+);
+
+// El PUT reemplaza el plato entero.
+export const updatePlato = createAsyncThunk(
+  "platos/updatePlato",
+  async ({ id, datos, token }) => {
+    const { data: cuerpo } = await axios.put(`${API_URL}/platos/${id}`, datos, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return cuerpo.data;
+  },
+);
+
+// Multipart: no se escribe el Content-Type, el navegador lo arma con el boundary (a mano el backend no lee el archivo).
+export const uploadImagenPlato = createAsyncThunk(
+  "platos/uploadImagenPlato",
+  async ({ id, archivo, token }) => {
+    const formulario = new FormData();
+    formulario.append("file", archivo);
+    const { data: cuerpo } = await axios.post(
+      `${API_URL}/platos/${id}/imagenes`,
+      formulario,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data; // el plato con la URL nueva
+  },
+);
+
+// Reemplaza en misPlatos el plato que devolvió el backend (sirve para todos los cambios).
 const reemplazarMiPlato = (state, action) => {
   const index = state.misPlatos.findIndex(
     (plato) => plato.id === action.payload.id,
@@ -129,6 +179,7 @@ const guardarErrorEscritura = (state, action) => {
 // Lo que es del chef se vacía al cerrar sesión y otra vez al ingresar (un pedido tardío pudo dejar un 401 viejo).
 const vaciarLoDelChef = (state) => {
   state.misPlatos = [];
+  state.platoPropio = null;
   state.error = null;
   state.errorEscritura = null;
 };
@@ -140,6 +191,7 @@ const platosSlice = createSlice({
     platoActual: null,
     recomendado: null,
     misPlatos: [], // las publicaciones del chef, en cualquier estado
+    platoPropio: null, // el que el chef está editando
     loading: false,
     error: null,
     errorEscritura: null,
@@ -218,6 +270,32 @@ const platosSlice = createSlice({
         }
       })
       .addCase(deletePlato.rejected, guardarErrorEscritura)
+      .addCase(fetchPlatoPropio.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.errorEscritura = null;
+        state.platoPropio = null; // evita mostrar el plato anterior
+      })
+      .addCase(fetchPlatoPropio.fulfilled, (state, action) => {
+        state.loading = false;
+        state.platoPropio = action.payload;
+      })
+      .addCase(fetchPlatoPropio.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.error.message;
+      })
+      .addCase(createPlato.pending, limpiarErrorEscritura)
+      .addCase(createPlato.fulfilled, (state, action) => {
+        state.misPlatos = [...state.misPlatos, action.payload];
+      })
+      .addCase(createPlato.rejected, guardarErrorEscritura)
+      // No tocan platoPropio: si falla un paso, el formulario sigue como estaba y reintentar no duplica fotos.
+      .addCase(updatePlato.pending, limpiarErrorEscritura)
+      .addCase(updatePlato.fulfilled, reemplazarMiPlato)
+      .addCase(updatePlato.rejected, guardarErrorEscritura)
+      .addCase(uploadImagenPlato.pending, limpiarErrorEscritura)
+      .addCase(uploadImagenPlato.fulfilled, reemplazarMiPlato)
+      .addCase(uploadImagenPlato.rejected, guardarErrorEscritura)
       .addCase(logout, vaciarLoDelChef)
       .addCase(login.fulfilled, vaciarLoDelChef)
       .addCase(register.fulfilled, vaciarLoDelChef);
