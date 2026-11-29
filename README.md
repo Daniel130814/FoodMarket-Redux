@@ -116,11 +116,11 @@ El login guarda el token JWT solo en el store de Redux (`state.auth`), sin `loca
 
 ## Limitaciones conocidas del backend
 
-Cosas que el front resuelve como puede mientras el backend no las ofrezca (están marcadas como `TODO(backend)` en el código):
+Cosas que hoy dependen del backend:
 
-- Los platos, los perfiles de chef y los ítems de la cesta no traen el nombre del chef; las reseñas no traen el nombre del autor.
-- No hay un administrador inicial: hay que cargarlo a mano en la base de datos.
-- Las imágenes subidas por archivo no se borran del disco del backend al quitarlas o eliminar el plato, y no hay límite de imágenes por plato.
+- La API no tiene el origen ni la distancia de cada ingrediente que mostraba el diseño (marcado como `TODO(backend)` en el código).
+- Las imágenes de platos subidas por archivo no se borran del disco del backend al quitarlas o eliminar el plato, y no hay límite de imágenes por plato.
+- El administrador inicial solo se crea si el backend arranca con las variables `ADMIN_USERNAME` y `ADMIN_PASSWORD` (ver [ENDPOINTS-CAMBIOS.md](ENDPOINTS-CAMBIOS.md)).
 
 ## Integrantes del grupo
 
