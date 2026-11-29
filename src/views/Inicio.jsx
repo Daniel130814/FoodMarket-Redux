@@ -1,4 +1,4 @@
-// Inicio (/): portada con buscador y categorías, platos de hoy y chefs (GET /platos, /categories y /chef-profiles).
+// Inicio (/): portada con buscador y categorías, platos de hoy y chefs (todo desde Redux).
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
@@ -13,23 +13,10 @@ import ContenidoAsync from '../components/comunes/ContenidoAsync'
 import { fetchPlatos, fetchPlatoRecomendado } from '../components/Redux/platosSlice'
 import { fetchCategorias } from '../components/Redux/categoriasSlice'
 import { fetchResenas } from '../components/Redux/resenasSlice'
-
-// URL base del backend (viene de .env).
-const API_URL = import.meta.env.VITE_API_URL
+import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
 
 // Plato destacado de la portada (el filtro `nombre` del backend busca por coincidencia parcial).
 const NOMBRE_RECOMENDADO = 'Milanesa napolitana con papas'
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
 
 // Props: onAdd (agregar a la cesta, lo resuelve App; solo se reenvía a cada PlatoCard).
 function Inicio({ onAdd }) {
@@ -46,10 +33,7 @@ function Inicio({ onAdd }) {
   const [busqueda, setBusqueda] = useState('')
 
   // Perfiles de chef, con su carga y error: si fallan, solo se avisa en su sección.
-  const [chefs, setChefs] = useState([])
-  const [cargandoChefs, setCargandoChefs] = useState(true)
-  const [errorChefs, setErrorChefs] = useState(false)
-
+  const { chefProfiles: chefs, loading: cargandoChefs, error: errorChefs } = useSelector((state) => state.chefProfiles)
 
   // Al abrir: pide los platos (a Redux) y las categorías, cada uno en su efecto. Rutas públicas: sin token.
   useEffect(() => {
@@ -64,14 +48,9 @@ function Inicio({ onAdd }) {
     dispatch(fetchResenas())
   }, [dispatch])
 
-  // GET /chef-profiles (público, sin token).
   useEffect(() => {
-    fetch(`${API_URL}/chef-profiles`)
-      .then(leerRespuesta)
-      .then((data) => setChefs(data ?? [])) // lista vacía llega como null
-      .catch(() => setErrorChefs(true))
-      .finally(() => setCargandoChefs(false))
-  }, [])
+    dispatch(fetchChefProfiles())
+  }, [dispatch])
 
   // Plato recomendado de la portada (público, sin token).
   useEffect(() => {

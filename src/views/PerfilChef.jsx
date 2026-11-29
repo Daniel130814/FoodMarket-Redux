@@ -1,5 +1,5 @@
-// Perfil público de un chef (/chef/:userId): su presentación, sus platos y las reseñas que recibió (GET /chef-profiles; /platos?chefId y /resenas/chef/{id} en Redux).
-import { useEffect, useState } from 'react'
+// Perfil público de un chef (/chef/:userId): su presentación, sus platos y las reseñas que recibió (todo desde Redux).
+import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ChefCard from '../components/platos/ChefCard'
@@ -10,26 +10,7 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchPlatos } from '../components/Redux/platosSlice'
 import { fetchResenasByChef } from '../components/Redux/resenasSlice'
-
-// URL base del backend (viene de .env).
-const API_URL = import.meta.env.VITE_API_URL
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
-
-// GET público (sin token); las listas vacías llegan como null.
-const pedirLista = (ruta, signal) =>
-  fetch(`${API_URL}${ruta}`, { signal })
-    .then(leerRespuesta)
-    .then((data) => data ?? [])
+import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
 
 // Props: onAdd (agregar a la cesta, lo resuelve App; solo se reenvía a cada PlatoCard).
 function PerfilChef({ onAdd }) {
@@ -40,60 +21,30 @@ function PerfilChef({ onAdd }) {
   const chefId = Number(userId)
   const idValido = Number.isInteger(chefId) && chefId > 0
 
-  // Los platos y las reseñas vienen del store; el perfil todavía se pide acá.
+  // Los platos, las reseñas y los perfiles de chef vienen del store.
   const dispatch = useDispatch()
   const { platos, loading: cargandoPlatos, error: errorPlatos } = useSelector((state) => state.platos)
   const { resenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
-  const [perfil, setPerfil] = useState(null)
+  const { chefProfiles, loading: cargandoPerfiles, error: errorPerfiles } = useSelector((state) => state.chefProfiles)
 
-  // cargandoDatos arranca en true solo si hay que pedir datos (id válido).
-  const [cargandoDatos, setCargandoDatos] = useState(idValido)
-  const [errorDatos, setErrorDatos] = useState(null)
+  // La presentación de este chef, o null si no la cargó.
+  const perfil = chefProfiles.find((perfilChef) => perfilChef.userId === chefId) ?? null
 
-  // Al abrir o si cambia el chef: GET /platos?chefId y /resenas/chef/{id} (a Redux). Rutas públicas: sin token.
+  // Al abrir o si cambia el chef: sus platos, sus reseñas y los perfiles. Rutas públicas: sin token.
   useEffect(() => {
     if (idValido) {
       dispatch(fetchPlatos({ chefId }))
       dispatch(fetchResenasByChef(chefId))
+      dispatch(fetchChefProfiles())
     }
   }, [dispatch, chefId, idValido])
-
-  // Al abrir o si cambia el chef: GET /chef-profiles. Ruta pública: sin token.
-  useEffect(() => {
-    if (!idValido) {
-      return
-    }
-
-    // Se cancela si salimos de la vista antes de que respondan.
-    const controlador = new AbortController()
-
-    pedirLista('/chef-profiles', controlador.signal)
-      .then((perfiles) => {
-        setPerfil(perfiles.find((perfilChef) => perfilChef.userId === chefId) ?? null)
-        setErrorDatos(null)
-        setCargandoDatos(false)
-      })
-      .catch((fallo) => {
-        if (fallo.name === 'AbortError') {
-          return
-        }
-        setErrorDatos(
-          fallo.status === undefined
-            ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-            : fallo.message
-        )
-        setCargandoDatos(false)
-      })
-
-    return () => controlador.abort()
-  }, [chefId, idValido])
 
   // Con 404 (el usuario no existe o no es chef) el mensaje de Axios termina en "404": no es una falla, es "no disponible".
   const noExiste = errorResenas !== null && errorResenas.includes('404')
 
   // Con un id inválido no se pidió nada: se ignora lo que el store traiga de otra vista.
-  const cargando = idValido && (cargandoPlatos || cargandoResenas || cargandoDatos)
-  const error = idValido && !noExiste ? (errorPlatos ?? errorResenas ?? errorDatos) : null
+  const cargando = idValido && (cargandoPlatos || cargandoResenas || cargandoPerfiles)
+  const error = idValido && !noExiste ? (errorPlatos ?? errorResenas ?? errorPerfiles) : null
 
   if (cargando) {
     return <LoadingState message="Cargando el perfil del chef..." />

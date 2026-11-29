@@ -155,6 +155,7 @@ Mientras no responda, se usa el comportamiento por defecto. Cada decisión tiene
 | 17  | Nombre del estado en los slices (25/11)                                                                                     | **Resuelta por la clase del 24/11:** el nombre del dominio (`platos`, `categorias`, `ingredientes`, `resenas`, `subpedidos`), no `items`.                                                                 |
 | 18  | `authSlice` separado o dentro de un slice de usuario (25/11)                                                                | La profesora lo sugirió (el token es del usuario), sin prohibirlo. Se mantiene `authSlice` separado de la entidad usuarios (3.11). **Pendiente de confirmar con la profesora el lunes.**                |
 | 19  | Errores de las escrituras de la cesta y de categorías (29/11) | **Resuelta (opción B):** sin `try/catch` ni `rejectWithValue` (la #7 no cambia). La vista traduce el código final de `action.error.message` a un texto en español: 401 cierra la sesión y va a `/ingreso`; 403 sin permisos; 404 ya no existe; en la cesta 400 y 409 "sin stock o no disponible"; en categorías 409 "nombre repetido" o "asignada a un plato" según la operación. Se pierde el texto exacto del backend: es lo esperado. |
+| 20  | Cómo migrar el resto de las escrituras (29/11) | **Resuelta por Daniel:** (a) las subidas arman el `FormData` dentro del thunk, sin `Content-Type`, y el `File` viaja como argumento (no se guarda en el store); (b) el 401 lo resuelve en cada vista un efecto sobre `error` y `errorEscritura` del slice (como la #10), y los slices privados se vacían con `logout`; (c) se usan los endpoints que están solo en `ENDPOINTS-CAMBIOS.md` (`PUT /chef-profiles/{id}/foto`, `PATCH /platos/{id}/stock` y `/estado`); (d) después de escribir: `dispatch` y cerrar, sin Toast de éxito; `.then` (sin `.unwrap()`) solo donde el paso siguiente depende del resultado: checkout → pago, guardado del plato en tiempos y perfil de chef → foto. Los errores siguen la #19 (texto fijo por código). |
 
 ## 5. Contrato con el backend (resumen; manda `ENDPOINTS.md`)
 
@@ -575,6 +576,8 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 15.6 Limpieza: `leerRespuesta` y estados `cargando`/`error` que quedaron sin uso; buscar `localStorage`, `sessionStorage`, `fetch` en componentes y `let`/`var`; README con la estructura de Redux.
   - [x] 15.7 Alcance nuevo (29/11): todo el acceso al backend pasa a Redux. Reglas actualizadas e inventario de los 32 `fetch(` que quedaban.
   - [ ] 15.8 `chefProfilesSlice`: `GET /chef-profiles` (`Inicio`, `DetallePlato`, `PerfilChef` y `Perfil`), `POST`, `PUT` y foto.
+    - [x] 15.8.1 `fetchChefProfiles` y sus tres lecturas públicas (`Inicio`, `DetallePlato` y `PerfilChef`). Probado en el navegador **contra un backend simulado** (el real estaba apagado): con perfil, sin perfil, chef inexistente, lista vacía y error 500. **Falta repetirlo con el real y ver Redux DevTools.**
+    - [ ] 15.8.2 `Perfil`: lectura, `POST`, `PUT` y foto.
   - [ ] 15.9 `domiciliosSlice`, `pedidosSlice` y `pagosSlice` (`Checkout`, `MisPedidos` y los pagos de `Admin`); `carritoVaciado` después del checkout.
   - [ ] 15.10 `resenasSlice`: `createResena`.
   - [ ] 15.11 `usuariosSlice`: usuarios del ADMIN, `/users/me` y contraseña; `authSlice` escucha la edición del perfil.

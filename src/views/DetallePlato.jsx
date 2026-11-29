@@ -1,4 +1,4 @@
-// Detalle de un plato (/plato/:id): GET /platos/{id}, /resenas/plato/{id} (Redux) y /chef-profiles, y agregar a la cesta.
+// Detalle de un plato (/plato/:id): el plato, sus reseñas y el perfil de su chef (Redux), y agregar a la cesta.
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -14,20 +14,7 @@ import ChefCard from '../components/platos/ChefCard'
 import { fetchPlatoById } from '../components/Redux/platosSlice'
 import Dialog from '../components/comunes/Dialog'
 import { deleteResena, fetchResenasByPlato } from '../components/Redux/resenasSlice'
-
-// URL base del backend (viene de .env).
-const API_URL = import.meta.env.VITE_API_URL
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
+import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
 
 // Props: onAdd (agregar a la cesta, lo resuelve App; la vista solo avisa y App decide si se puede); onSesionVencida (401) y
 // onAviso (Toast): para que el ADMIN elimine reseñas.
@@ -40,7 +27,7 @@ function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
   // Cantidad elegida: vive acá y no en QuantityStepper porque el botón de agregar y el precio también la necesitan.
   const [cantidad, setCantidad] = useState(1)
 
-  // El plato y sus reseñas vienen del store; el perfil del chef todavía se pide acá.
+  // El plato, sus reseñas y los perfiles de chef vienen del store.
   const dispatch = useDispatch()
   const { platoActual: plato, loading: cargando, error } = useSelector((state) => state.platos)
   const { resenas: resenasDelStore, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
@@ -53,8 +40,9 @@ function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
   const rol = useSelector((state) => state.auth.user?.role)
   const [resenaAEliminar, setResenaAEliminar] = useState(null)
 
-  // Perfil del chef del plato, o null si no tiene (no todos los chefs lo cargaron).
-  const [perfilChef, setPerfilChef] = useState(null)
+  // Perfil del chef del plato, o null si no tiene (no todos los chefs lo cargaron). Se busca en la lista por chefId.
+  const chefProfiles = useSelector((state) => state.chefProfiles.chefProfiles)
+  const perfilChef = chefProfiles.find((perfil) => perfil.userId === plato?.chefId) ?? null
 
   // Un id que no es entero positivo (/plato/abc) no se le pregunta al backend: respondería 500.
   const idValido = Number.isInteger(Number(id)) && Number(id) > 0
@@ -70,22 +58,10 @@ function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
     }
   }, [dispatch, id, idValido])
 
-  // Perfil del chef: es un extra, si falla el detalle se ve igual. No hay endpoint por chefId, así que se busca en la lista.
-  const chefId = plato?.chefId
+  // El perfil del chef es un extra: si falla, el detalle se ve igual (por eso no se mira su loading ni su error).
   useEffect(() => {
-    if (chefId === undefined) {
-      return
-    }
-
-    const controlador = new AbortController()
-
-    fetch(`${API_URL}/chef-profiles`, { signal: controlador.signal })
-      .then(leerRespuesta)
-      .then((perfiles) => setPerfilChef((perfiles ?? []).find((perfil) => perfil.userId === chefId) ?? null))
-      .catch(() => setPerfilChef(null))
-
-    return () => controlador.abort()
-  }, [chefId])
+    dispatch(fetchChefProfiles())
+  }, [dispatch])
 
   if (!idValido || noDisponible) {
     return (
