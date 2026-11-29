@@ -1,4 +1,4 @@
-// Diálogo modal de confirmación hecho con estado (reemplaza a confirm()). El padre decide cuándo se muestra y qué pasa al confirmar.
+// Diálogo modal de confirmación hecho con estado (en lugar del confirm del navegador). El padre decide cuándo se muestra y qué pasa al confirmar.
 
 // Props: open, title, message, confirmLabel, confirmVariant ('danger' por defecto o 'primary'), cancelLabel,
 // children (contenido extra entre el mensaje y los botones), onConfirm, onCancel (también al tocar el fondo o con Esc).

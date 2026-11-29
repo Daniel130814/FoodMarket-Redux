@@ -8,7 +8,7 @@
 - El backend (Spring Boot + MySQL) está en **otro repo** y corre en `http://localhost:4002`. Su contrato está en `ENDPOINTS.md` (copia en la raíz de este repo). **Leelo antes de tocar cualquier cosa que llame a la API.**
 - **2.ª entrega: 26/10/2026** (conexión front-back; nota 8). **3.ª entrega: lunes 30/11/2026**: rediseño con **Redux Toolkit** (clases del 2/11 y 9/11).
 - Esta repo, **`FoodMarket-Redux`**, es la de la 3.ª entrega (una repo por entrega): arrancó como copia de `FoodMarket-FrontEnd`, con sus 211 commits de historia. La repo de la 2.ª entrega no se toca.
-- **Alcance de Redux (decisión de Daniel, 29/11): TODO el acceso al backend**, es decir los GET (públicos y privados) y todas las escrituras (POST, PUT, PATCH y DELETE), incluidos pedidos y pagos. Se migra en los pasos 15.8 a 15.14; hasta que cada uno se haga, lo que falta sigue con `fetch`. **Al terminar no queda ningún `fetch(` ni `axios` en `src/` fuera de `components/Redux/`.** Si otra parte de este archivo todavía dice que algo "no se migra", vale este punto.
+- **Alcance de Redux (decisión de Daniel, 29/11): TODO el acceso al backend**, es decir los GET (públicos y privados) y todas las escrituras (POST, PUT, PATCH y DELETE), incluidos pedidos y pagos. **Hecho (pasos 15.8 a 15.14): no queda ningún `fetch(` en `src/` y `axios` está solo dentro de `components/Redux/`.**
 - **Fuente de máxima prioridad: la última clase de la profesora (24/11).** Gana sobre todas las demás y sobre lo que diga este archivo si se contradicen. Puntos: (a) mostró POST y PUT en el slice y dejó DELETE como tarea (mismo patrón, con `filter`); (b) `pending` y `rejected` en todos los thunks; (c) POST con `[...state.x, action.payload]`, PUT con `findIndex` y DELETE con `filter`; (d) el formulario hace `dispatch(...)` y resetea, sin `.then`, `await` ni `.unwrap()`; (e) `loading` y `error` son estado global del slice; (f) **nombres con sentido en el estado** (`platos`, `categorias`, no `items`); (g) un slice por funcionalidad, no por tipo de usuario (eso lo resuelve el JWT); (h) mínimo de un e-commerce: usuario, productos, carrito, categorías y orden de compra; (i) sobre el token dijo que va en el slice de usuario y que no hace falta un `authSlice` aparte, **como sugerencia, no como prohibición** (acá se mantiene `authSlice` separado, ver 3.11).
 - **Fuentes de verdad para Redux, en este orden (después de la clase del 24/11):** (1) la demo **Redux II** de la profesora (store, `postSlice` con GET, POST y PUT, y los componentes `PostList`, `PostCard`, `PostForm`, `EditPostForm` y `LatestPost`); (2) sus capturas de clase y los apuntes de Redux I; (3) sus 5 PDFs (Redux, Redux Toolkit, Middleware, Integración React-Redux y Slice con Redux Toolkit); (4) el código de FelsaniMotors (un alumno que cursó antes con la misma profesora). Si dos fuentes se contradicen, gana la de número menor.
 - Quien programa es estudiante y aprende haciendo: aplicá la sección 2.
@@ -66,7 +66,7 @@
 - **Todo dato que viene del backend** vive en el **store** (alcance del 29/11, sección 1). La vista **o el componente** que lo necesita lo lee con `useSelector` y dispara el thunk con `useDispatch`: la profesora conecta componentes como `PostForm` y `PostList` directo al store, sin pasar todo por props desde la vista.
 - Los componentes de UI pura y reutilizables (`Button`, `PlatoCard`, `OrderCard`, ...) siguen "tontos": reciben props, renderizan y emiten eventos hacia arriba (`onAdd`, `onRemove`, ...). **Ningún componente hace `fetch` ni `axios`**: las llamadas viven en los slices.
 - **Cesta (paso 23):** vive en `state.carrito`; `Header`, `Carrito` y `Checkout` la leen con `useSelector`. Los handlers de la cesta siguen en `App.jsx` (despachan y bajan por props) porque ahí se resuelven la sesión, el rol y el Toast.
-- **El aviso/Toast no es un dato del backend:** sigue en un `useState` de `App.jsx` y baja por props. Mientras dure la migración (pasos 15.8 a 15.14), lo que todavía no pasó a un slice conserva su estado y su `fetch` en la vista; el `token` de esas llamadas se lee del store.
+- **El aviso/Toast no es un dato del backend:** sigue en un `useState` de `App.jsx` y baja por props.
 - Estado local (`useState`) solo para UI propia (ej: si algo está abierto, `isEditing`) y para los campos de un formulario.
 - **Sin Context**: Redux lo reemplaza.
 
@@ -81,7 +81,7 @@
 - **GET**: se despacha en un `useEffect` con array de dependencias (`[]`, o `[id]` / los filtros si cambian).
 - **POST, PUT, PATCH y DELETE**: se despachan dentro del **handler del evento** (submit, click). **Nunca en `useEffect`.**
 - Nunca poner en las dependencias de un efecto el mismo estado que ese efecto modifica (se crea un bucle).
-- **Mientras dure la migración** (pasos 15.8 a 15.14), lo que todavía no pasó a un slice sigue con `fetch` y promesas, comprobando `response.ok` (`fetch` **no** manda los errores HTTP al `.catch()`). No se escribe ningún `fetch` nuevo.
+- **No se usa `fetch`**: todas las llamadas son thunks con Axios.
 - URLs completas con protocolo: `const API_URL = import.meta.env.VITE_API_URL` y `${API_URL}/platos`. Las cabeceras van en `headers` (plural).
 - Después de crear, editar o borrar, **actualizar el estado con lo que devuelve el backend**, en el `fulfilled` del slice (spread, `findIndex` y `filter`, ver 3.12). **Prohibido volver a pedir toda la colección con otro GET** (la profesora lo evalúa negativamente).
 
@@ -111,23 +111,23 @@
 > Escribí el código como el de la profesora: simple y directo, sin abstracciones extra. Las llamadas a la API van **dentro del slice**; nada de `services/` ni helpers compartidos.
 
 - **Dependencias:** `@reduxjs/toolkit`, `react-redux` y `axios`. No instalar `redux` ni `redux-thunk` (ya vienen dentro de RTK). Avisar antes de instalar.
-- **Carpeta:** `src/components/Redux/` con `store.js` y un archivo por dominio: `authSlice.js`, `platosSlice.js`, `categoriasSlice.js`, `ingredientesSlice.js`, `resenasSlice.js`, `subpedidosSlice.js`, `carritoSlice.js` (más adelante `usuariosSlice.js`). **Un slice por dominio; el thunk va en el mismo archivo.**
-- **Forma del slice:** `name` del dominio, `initialState: { <dominio>: [], loading: false, error: null }`, `reducers: {}` (vacío si no hay acciones síncronas) y `extraReducers` con `builder.addCase(thunk.pending | fulfilled | rejected)`. **El nombre del estado es el del dominio, no `items`** (clase del 24/11): `platos`, `categorias`, `ingredientes`, `resenas`, `subpedidos`; en `platosSlice` siguen `platoActual` y `recomendado`; en `carritoSlice` es `carrito`, un objeto `{ id, items, totalEstimado }` (el `items` de adentro es el campo del backend). `pending` → `loading = true` y `error = null`; `fulfilled` → `loading = false` y `<dominio> = action.payload`; `rejected` → `loading = false` y `error = action.error.message`. Mutar el state **solo dentro de un reducer** (Immer lo permite ahí y en ningún otro lado).
+- **Carpeta:** `src/components/Redux/` con `store.js` y un archivo por dominio: `authSlice.js`, `platosSlice.js`, `categoriasSlice.js`, `ingredientesSlice.js`, `resenasSlice.js`, `chefProfilesSlice.js`, `carritoSlice.js`, `domiciliosSlice.js`, `pedidosSlice.js`, `pagosSlice.js`, `subpedidosSlice.js` y `usuariosSlice.js`. **Un slice por dominio; el thunk va en el mismo archivo.**
+- **Forma del slice:** `name` del dominio, `initialState: { <dominio>: [], loading: false, error: null }`, `reducers: {}` (vacío si no hay acciones síncronas) y `extraReducers` con `builder.addCase(thunk.pending | fulfilled | rejected)`. **El nombre del estado es el del dominio, no `items`** (clase del 24/11): `platos`, `categorias`, `ingredientes`, `resenas`, `chefProfiles`, `domicilios`, `pedidos`, `pagos`, `subpedidos`, `usuarios`; `platosSlice` suma `platoActual`, `recomendado`, `misPlatos` y `platoPropio`; `usuariosSlice`, `miUsuario` y `usuarioActual` (con `loadingDetalle` y `errorDetalle`, para que abrir un detalle no tape la vista); en `carritoSlice` es `carrito`, un objeto `{ id, items, totalEstimado }` (el `items` de adentro es el campo del backend). `pending` → `loading = true` y `error = null`; `fulfilled` → `loading = false` y `<dominio> = action.payload`; `rejected` → `loading = false` y `error = action.error.message`. Mutar el state **solo dentro de un reducer** (Immer lo permite ahí y en ningún otro lado).
 - **Thunks al estilo de la profesora:** `createAsyncThunk("dominio/accion", async (arg) => { const { data: cuerpo } = await axios.get(...); return cuerpo.data ?? []; })`. **Sin `try/catch`.** Siempre se llama con paréntesis: `dispatch(fetchPlatos())`.
 - **Excepción (decisión #7):** `login` y `register` usan `try/catch` y `rejectWithValue(error.response?.data?.message)`, y su `rejected` guarda `state.error = action.payload`, para mostrar el mensaje del backend (credenciales inválidas, usuario duplicado = 400).
 - **Respuesta del backend:** llega como `{ success, message, data }`. El thunk devuelve `cuerpo.data`; las listas vacías llegan con `data: null` → `?? []`.
 - **Rutas públicas sin token.** Los filtros de `GET /platos` van en `params` de Axios (`axios.get(url, { params: filtros })`).
 - **En la vista o el componente:** `const dispatch = useDispatch()`, `const { platos, loading, error } = useSelector((state) => state.platos)` y `useEffect(() => { dispatch(fetchPlatos(filtros)); }, [dispatch, filtros])`. Se despacha en cada montaje, como en la demo. `ContenidoAsync` sigue resolviendo cargando / error / vacío (o `if (loading) return ...` / `if (error) return ...` antes del `return`).
 - **Dependencias del `useEffect`:** valores simples (`nombre`, `categoriaId`) o un objeto que viva en un `useState`; **nunca un objeto armado en cada render** (se vuelve a despachar sin parar).
-- **Un dato no vive a la vez en Redux y en un `useState`:** al migrar un GET se borran el `useState` y el `fetch` de esa vista.
-- **Escrituras en Redux (hecho para categorías):** el patrón de la profesora en `fulfilled`: crear → `state.<dominio> = [...state.<dominio>, action.payload]` (nunca `= action.payload`, que pisa todo el array); editar → `findIndex` y, si da distinto de `-1`, `state.<dominio>[index] = action.payload`; borrar → `filter` por id (el thunk devuelve el id, porque el backend responde `data: null`). Sin volver a pedir la lista. La ruta es privada: el `token` viaja en el argumento (`createCategoria({ description, token })`). En la demo el formulario hace `dispatch(createPosts({ title, body }))` **sin `await` ni `.unwrap()`** y se limpia al instante: el formulario o el diálogo de categorías se cierran apenas se hace el `dispatch`.
-- **`loading` y `errorEscritura` (decisión #16):** `PostList` devuelve "Cargando..." apenas `loading` es `true`. Una escritura **no toca `loading`**: su `pending` solo limpia `errorEscritura` y su `rejected` guarda el mensaje de Axios ahí. Es un campo aparte del `error` de la lista a propósito: varias vistas ocultan la lista cuando `error` no es `null` (por ejemplo `DetallePlato` vacía las reseñas), y un borrado fallido no debe hacerla desaparecer. Lo tienen `resenasSlice`, `categoriasSlice` y `carritoSlice`. El `pending` de `fetchCategorias` y el `logout` también lo limpian (si no, un 401 viejo cerraría la sesión del próximo ADMIN).
+- **Un dato no vive a la vez en Redux y en un `useState`:** las vistas no copian en un `useState` lo que está en el store (un formulario guarda solo lo escrito: `edicion ?? aFormulario(dato)`).
+- **Escrituras en Redux:** el patrón de la profesora en `fulfilled`: crear → `state.<dominio> = [...state.<dominio>, action.payload]` (nunca `= action.payload`, que pisa todo el array); editar → `findIndex` y, si da distinto de `-1`, `state.<dominio>[index] = action.payload`; borrar → `filter` por id (el thunk devuelve el id, porque el backend responde `data: null`). Sin volver a pedir la lista. La ruta es privada: el `token` viaja en el argumento (`createCategoria({ description, token })`). En la demo el formulario hace `dispatch(createPosts({ title, body }))` **sin `await` ni `.unwrap()`** y se limpia al instante: el formulario o el diálogo de categorías se cierran apenas se hace el `dispatch`.
+- **`loading` y `errorEscritura` (decisión #16):** `PostList` devuelve "Cargando..." apenas `loading` es `true`. Una escritura **no toca `loading`**: su `pending` solo limpia `errorEscritura` y su `rejected` guarda el mensaje de Axios ahí. Es un campo aparte del `error` de la lista a propósito: varias vistas ocultan la lista cuando `error` no es `null` (por ejemplo `DetallePlato` vacía las reseñas), y un borrado fallido no debe hacerla desaparecer. Lo tienen todos los slices que escriben. El `pending` del GET del slice y el `logout` también lo limpian; los slices privados además se vacían con `login.fulfilled` y `register.fulfilled`, porque un 401 que llega tarde cerraría la sesión siguiente (decisión #20).
 - **Mostrar el error de una escritura sin `rejectWithValue`:** el thunk solo guarda `"Request failed with status code 409"`. La vista lo traduce con una función chica por el código del final (ver `mensajeCategoria` en `Admin.jsx`: 409, 403, 404, error de red y un texto genérico; como el 409 significa "nombre repetido" al crear o editar y "asignada a un plato" al eliminar, la vista guarda en un `useState` cuál fue la última operación) y lo muestra en un `Alert` arriba de la lista. El **401** lo resuelve un efecto que mira el error del store: `useEffect(() => { if (errorEscritura !== null && errorEscritura.includes('401')) onSesionVencida() }, [errorEscritura])` (solo llama a una función, no hace `setState`). Consecuencia aceptada: no hay Toast de éxito al crear, editar o eliminar (la lista que cambia es el aviso) y el mensaje exacto del backend se pierde.
-- **Sin `.then` después de `dispatch` (clase del 24/11):** `Ingreso` y `Registro` leen `isAuthenticated` del store y un efecto con `useNavigate` navega al destino (`location.state.from` o `/`) con `{ replace: true }`; `Dashboard` cierra la sesión ante un 401 con un efecto sobre `error`. **Quedan 3 usos a propósito**, sin equivalente en el material de la profesora: el Toast de "pedidos por atender" del `Header` (necesita recordar la cantidad anterior sin `useRef`) y el Toast al fallar el borrado de una reseña en `Admin` y `DetallePlato`. Se consultan con ella el lunes. **Excepción de la cesta (29/11, paso 23):** `App.jsx` lee el resultado del `dispatch` en un `.then` (`action.error`) para mostrar los Toast y para que "Volver a pedir" agregue los platos en fila. Sin `.unwrap()`.
+- **Sin `.then` después de `dispatch` (clase del 24/11):** `Ingreso` y `Registro` leen `isAuthenticated` del store y un efecto con `useNavigate` navega al destino (`location.state.from` o `/`) con `{ replace: true }`; los 401 se detectan con un efecto sobre `error` y `errorEscritura`. El handler despacha y cierra, sin Toast de éxito. **Excepciones aprobadas, solo donde el paso siguiente depende del resultado** (se lee `resultado.error` y `resultado.payload`, sin `.unwrap()`): la cesta en `App.jsx` (paso 23); checkout → pago; guardado del plato en tiempos; presentación del chef → foto; diálogo de reseña; datos y contraseña de `Perfil` (decisión #20). **Quedan además 3 usos anteriores** sin equivalente en el material de la profesora: el Toast de "pedidos por atender" del `Header` y el del borrado de reseñas en `Admin` y `DetallePlato`. Se consultan con ella.
 - **Errores de la cesta (29/11):** igual que en categorías (sin `rejectWithValue`): texto fijo según el código al final de `action.error.message`. El 400 cubre "sin stock" y "plato no disponible", así que el texto nombra las dos cosas; el 409 usa el mismo. Ante un 401, `sesionVencida` hace `logout` y `navigate('/ingreso')` (decisión #19).
 - **Qué NO usar (la profesora no lo mostró):** `createSelector`, `createEntityAdapter`, RTK Query, `createListenerMiddleware`, hooks tipados, `.unwrap()`, `rejectWithValue` fuera de `login` y `register`, archivos de selectores, subcarpetas dentro de `components/Redux/`, lógica dentro de `reducers: {}` (salvo `logout` y `carritoVaciado`, aprobado el 29/11: el checkout vacía la cesta en el backend y la copia del store se limpia sin otro pedido), `redux` o `redux-thunk` sueltos y `useMemo`. Si hace falta alguno, **preguntá primero**. Los thunks escritos a mano (`(dispatch) => ...`) aparecen en un ejemplo de sus PDFs, pero sus demos usan `createAsyncThunk`: usamos `createAsyncThunk`.
-- **Alcance de la migración:** la sesión, los GET públicos (`GET /platos`, `GET /platos/{id}` en el campo `platoActual`, `GET /categories`, `GET /ingredientes`, `GET /resenas/plato/{id}`) y, desde los pasos 20 a 22, el CRUD de categorías (`createCategoria`, `updateCategoria` y `deleteCategoria` en `categoriasSlice`; `Admin` ya no guarda las categorías en un `useState` ni las pide en su `Promise.all`: las lee del store). Desde el paso 23, la cesta completa en `carritoSlice` (`fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito` y `clearCarrito`; el token viaja en el argumento). `/domicilios` y `/orders`, y "mis platos" del chef **no se migran todavía**: se modifican con escrituras locales y quedarían la misma lista en Redux y en `useState` (decisión #14). **Excepciones de los pasos 17 y 18:** `deleteResena` (escritura, en `resenasSlice`, con `filter` por id en `fulfilled`, decisión #11, ahora con `pending` y `rejected`) y `fetchSubpedidosChef` (GET privado, token y userId por argumento, en `subpedidosSlice`, solo para el dashboard: `PedidosRecibidos` sigue con su `fetch` y su `useState`, y el dashboard vuelve a pedir los datos cada vez que se abre).
-- **`authSlice` ≠ `usuariosSlice`:** `authSlice` es la sesión (quién está logueado, token, rol). `usuariosSlice` será la entidad usuarios del panel Admin (se crea cuando se migre). Si el usuario edita su propio perfil, `authSlice` escucha el thunk de `usuariosSlice` en su `extraReducers`.
+- **Alcance de la migración:** todo el acceso al backend (decisión del 29/11, pasos 15 a 23). Las subidas de archivos arman el `FormData` dentro del thunk, sin `Content-Type`.
+- **`authSlice` ≠ `usuariosSlice`:** `authSlice` es la sesión (quién está logueado, token, rol). `usuariosSlice` es la entidad usuarios (la cuenta propia y las del panel Admin). Si el usuario edita su propio perfil, `authSlice` escucha `updateMiUsuario` en su `extraReducers`.
 - **Verificación obligatoria:** abrir Redux DevTools y comprobar `@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` (o `/rejected` con el backend caído) antes de dar un paso por terminado.
 
 ## 4. Decisiones (pendientes de confirmar con la profesora, salvo las marcadas como resueltas)
@@ -138,7 +138,7 @@ Mientras no responda, se usa el comportamiento por defecto. Cada decisión tiene
 | --- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `localStorage` para el JWT. En la 2.ª entrega se permitió; **en la 3.ª está totalmente prohibido** | **Resuelta.** Cero `localStorage` (y por criterio, tampoco `sessionStorage` ni cookies). El token vive solo en `state.auth` y se pierde con F5. Hay que borrar los 8 usos que hereda esta repo de `App.jsx` (paso 15.2). |
 | 2   | `BrowserRouter` en `main.jsx` (clase del 5/10) o en `App.jsx` (notas anteriores)                                            | **Decidido (24/10): en `main.jsx`**, como en la demo de la profesora. Es el único cambio permitido en ese archivo (más las props del router).                                                                                       |
-| 3   | ¿Un archivo compartido para las llamadas a la API?                                                                          | No: Axios dentro de cada slice (lo migrado) y `fetch` directo en cada vista o handler (lo que todavía no migró), con las plantillas de la sección 6.                                                    |
+| 3   | ¿Un archivo compartido para las llamadas a la API?                                                                          | No: Axios dentro de cada slice, con las plantillas de la sección 6.                                                    |
 | 4   | Context API                                                                                                                 | No usar: lo reemplaza Redux.                                                                                                                                                                             |
 | 5   | Paginación y orden (la API no los tiene)                                                                                    | `slice` y `sort` en la vista.                                                                                                                                                                            |
 | 6   | `PortionPicker` (no existe en el backend)                                                                                   | Sacarlo de `DetallePlato`, sin borrar el archivo.                                                                                                                                                        |
@@ -151,7 +151,7 @@ Mientras no responda, se usa el comportamiento por defecto. Cada decisión tiene
 | 13  | Qué pasa con la sesión al recargar (F5)                                                                                     | **Resuelta:** se pierde y se vuelve a ingresar. No se guarda el token en ningún lado.                                                                                                                     |
 | 14  | Qué GET migrar además de la sesión (¿los privados?)                                                                         | **Resuelta por Daniel (29/11): todos.** Se migran los GET privados y todas las escrituras, incluidos pedidos, pagos, domicilios, perfiles de chef, usuarios y "mis platos" (pasos 15.8 a 15.14). Antes ya habían entrado las categorías (25/11) y la cesta (paso 23). |
 | 15  | Registro: ¿deja la sesión iniciada?                                                                                         | `ENDPOINTS.md` dice que `register` también devuelve `access_token`, `userId` y `role`. Mantener lo que hace hoy `Registro.jsx` y verificarlo antes de escribir el thunk.                                  |
-| 16  | `loading` y errores de las escrituras (25/11)                                                                               | **Decidido:** las escrituras no tocan `loading`; su error va en `errorEscritura`, aparte del `error` de la lista (3.12). Lo tienen `resenasSlice`, `categoriasSlice` y `carritoSlice`. La profesora dijo que `error` es global: queda como pregunta para la consulta. |
+| 16  | `loading` y errores de las escrituras (25/11)                                                                               | **Decidido:** las escrituras no tocan `loading`; su error va en `errorEscritura`, aparte del `error` de la lista (3.12). Lo tienen todos los slices que escriben. La profesora dijo que `error` es global: queda como pregunta para la consulta. |
 | 17  | Nombre del estado en los slices (25/11)                                                                                     | **Resuelta por la clase del 24/11:** el nombre del dominio (`platos`, `categorias`, `ingredientes`, `resenas`, `subpedidos`), no `items`.                                                                 |
 | 18  | `authSlice` separado o dentro de un slice de usuario (25/11)                                                                | La profesora lo sugirió (el token es del usuario), sin prohibirlo. Se mantiene `authSlice` separado de la entidad usuarios (3.11). **Pendiente de confirmar con la profesora el lunes.**                |
 | 19  | Errores de las escrituras de la cesta y de categorías (29/11) | **Resuelta (opción B):** sin `try/catch` ni `rejectWithValue` (la #7 no cambia). La vista traduce el código final de `action.error.message` a un texto en español: 401 cierra la sesión y va a `/ingreso`; 403 sin permisos; 404 ya no existe; en la cesta 400 y 409 "sin stock o no disponible"; en categorías 409 "nombre repetido" o "asignada a un plato" según la operación. Se pierde el texto exacto del backend: es lo esperado. |
@@ -195,9 +195,9 @@ Mientras no responda, se usa el comportamiento por defecto. Cada decisión tiene
 
 ## 6. Plantillas de código aprobadas
 
-### 6.1 Redux Toolkit (3.ª entrega: GET, sesión, categorías y cesta)
+### 6.1 Redux Toolkit (3.ª entrega)
 
-> Se copia la forma de la demo de la profesora (`loading`, `error`, `extraReducers` con `builder`); el estado lleva el nombre del dominio (`platos`), no `items` (clase del 24/11). Comentarios cortos, solo el "por qué". Las plantillas de escritura (POST, PUT y DELETE) están en `categoriasSlice.js`.
+> Se copia la forma de la demo de la profesora (`loading`, `error`, `extraReducers` con `builder`); el estado lleva el nombre del dominio (`platos`), no `items` (clase del 24/11). Comentarios cortos, solo el "por qué". Las plantillas de escritura (POST, PUT y DELETE) están en `categoriasSlice.js`; la de subir un archivo, en `chefProfilesSlice.js`.
 
 **`components/Redux/store.js`**
 
@@ -385,77 +385,16 @@ export default RutaProtegida;
 
 Sin `cargandoSesion`: como la sesión no se restaura al recargar, no hay un estado intermedio de "verificando".
 
-### 6.2 Con `fetch` (lo que todavía no migró a Redux)
-
-> **Cómo se aplican hoy:** el bloque `response.json().then((cuerpo) => ...)` de las plantillas va definido **una sola vez** arriba de cada archivo como `const leerRespuesta = (response) => ...` y se usa como `.then(leerRespuesta)` en todos sus `fetch` (sin archivos compartidos: decisión #3). `App.jsx` ya no usa `fetch`: la cesta está en `carritoSlice` (paso 23). Excepciones a propósito: el `DELETE /platos/{id}` de `MisPublicaciones` lee `cuerpo.message` (no `data`) para saber si el plato se borró o quedó pausado.
-
-**GET al montar la vista**
-
-```jsx
-const API_URL = import.meta.env.VITE_API_URL;
-
-const [platos, setPlatos] = useState([]);
-const [cargando, setCargando] = useState(true);
-const [error, setError] = useState(null);
-
-useEffect(() => {
-  fetch(`${API_URL}/platos`)
-    .then((response) =>
-      // Leemos el cuerpo y recién ahí decidimos si fue éxito o error,
-      // porque fetch NO manda los errores HTTP al .catch()
-      response.json().then((cuerpo) => {
-        if (!response.ok) {
-          const fallo = new Error(cuerpo.message);
-          fallo.status = response.status;
-          throw fallo;
-        }
-        return cuerpo.data;
-      }),
-    )
-    .then((data) => setPlatos(data ?? [])) // lista vacía llega como null
-    .catch((fallo) => setError(fallo.message))
-    .finally(() => setCargando(false));
-}, []);
-```
-
-**Escritura dentro de un handler (nunca en un efecto)**
-
-```jsx
-const crearDomicilio = (datos) => {
-  fetch(`${API_URL}/domicilios/createDomicilio`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`, // ruta privada
-    },
-    body: JSON.stringify(datos),
-  })
-    .then((response) =>
-      response.json().then((cuerpo) => {
-        if (!response.ok) {
-          const fallo = new Error(cuerpo.message);
-          fallo.status = response.status;
-          throw fallo;
-        }
-        return cuerpo.data;
-      }),
-    )
-    // Sumamos el recurso creado al estado: SIN volver a pedir la lista
-    .then((creado) => setDomicilios((actuales) => [...actuales, creado]))
-    .catch((fallo) => setError(fallo.message));
-};
-```
-
-**Errores que NO hay que cometer (salen del ejemplo de clase)**
+### 6.2 Errores que NO hay que cometer (salen del ejemplo de clase)
 
 - Un POST dentro de `useEffect` con `[products]` como dependencia: se re-ejecuta y crea duplicados.
 - Agregar `{data}` en lugar de `data` (envuelve el recurso en otro objeto) o usar `data.token` en vez de `data.access_token`.
 - Escribir `header` en singular, o una URL sin `http://`.
-- Asumir que `response.json()` devuelve un array, o saltear `response.ok`.
+- Olvidar que el backend responde `{ success, message, data }`: el dato es `cuerpo.data`.
 - Usar `localStorage` (o `sessionStorage`) para el token: en la 3.ª entrega desaprueba.
 - Borrar el token al desmontar una vista.
 - Mutar el state (`state.platos.push(...)`) fuera de un reducer, o escribir `dispatch(fetchPlatos)` sin paréntesis.
-- Poner un `fetch` o `axios` dentro de un componente en lugar de un slice, o instalar `redux` y `redux-thunk` aparte.
+- Volver a usar `fetch`, poner `axios` fuera de un slice, o instalar `redux` y `redux-thunk` aparte.
 - Poner `try/catch` en todos los thunks: solo `login` y `register`.
 - Usar `action.error.message` en `login` o `register`: ahí el mensaje está en `action.payload`.
 - Olvidarse del `<Provider>` en `main.jsx`, o que la clave del store no coincida con el selector (`platos: ...` → `state.platos`).
@@ -496,10 +435,10 @@ Componentes compartidos, en subcarpetas de `src/components/` (imports como `../c
 - `platos/`: `PlatoCard`, `Gallery`, `IngredientTrace`, `IngredientRows`, `ReviewList` (con `onDelete` opcional: solo el ADMIN lo recibe), `PlatoRating` (promedio de estrellas; lee las reseñas del store), `CategoryChips`, `CategoryPicker`, `FilterChips`, `SearchBar`, `ChefCard`.
 - `cesta/`: `CartItem`, `QuantityStepper` (controlado: el valor viene por props), `OrderSummary`, `DomicilioPicker`, `DomicilioForm`.
 - `pedidos/`: `OrderCard`, `OrderTrack`, `SubPedidoCard`, `PedidosLista`, `ResenaDialog` (con el filtro de lenguaje ofensivo), `PagoDialog`, `MedioPagoSelect` (lo usan el checkout y `PagoDialog`).
-- `chef/`: `PublicationRow` (con la etiqueta "Stock bajo"), `StatCard` y `BarChart` (del dashboard), `ImageUrlList`, `ImageFilePicker`, `ChefProfileForm` (formulario de la presentación del chef en `Perfil`; el estado y los `fetch` viven en `Perfil.jsx`).
+- `chef/`: `PublicationRow` (con la etiqueta "Stock bajo"), `StatCard` y `BarChart` (del dashboard), `ImageUrlList`, `ImageFilePicker`, `ChefProfileForm` (formulario de la presentación del chef en `Perfil`; el estado del formulario y los handlers viven en `Perfil.jsx`).
 - `auth/`: `RoleOption`, `RutaProtegida` (lee `state.auth` con `useSelector`), `PasswordForm` y `DatosCuentaForm` (de `Perfil`), `RegistroAside`.
-- `Redux/` (3.ª entrega, carpeta plana): `store.js`, `authSlice.js`, `platosSlice.js`, `categoriasSlice.js` (con `createCategoria`, `updateCategoria` y `deleteCategoria`; estado `categorias`), `ingredientesSlice.js` (`ingredientes`), `resenasSlice.js` (`resenas`; con `deleteResena` y `fetchResenasByChef`), `subpedidosSlice.js` (`subpedidos`; dashboard del chef). `platosSlice.js` guarda `platos`, `platoActual` y `recomendado`. Se crearon en los pasos 15 a 18 y se ampliaron en los 20 a 22; más adelante `usuariosSlice.js`.
-- `admin/`: `CategoriasPanel`, `PagosPanel`, `UsuariosPanel`, `ResenasPanel` (una por pestaña de `Admin`), `UsuarioDetalleDialog` y `CategoriaEditDialog`. Solo dibujan: el estado, los `fetch` y los handlers viven en `Admin.jsx`.
+- `Redux/` (3.ª entrega, carpeta plana): `store.js` y un slice por dominio (lista en 3.12; qué guarda cada uno y sus thunks, en el `README`).
+- `admin/`: `CategoriasPanel`, `PagosPanel`, `UsuariosPanel`, `ResenasPanel` (una por pestaña de `Admin`), `UsuarioDetalleDialog` y `CategoriaEditDialog`. Solo dibujan: el estado de la interfaz y los handlers viven en `Admin.jsx`.
 
 ## 9. Hoja de ruta
 
@@ -590,9 +529,9 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
     - [x] 15.12.1 `MisPublicaciones` (ya sin `fetch`): `fetchMisPlatos`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento` y `deletePlato` (devuelve `{ id, pausado }` leyendo el `message`). Sin `.then` ni Toast: la fila que cambia es el aviso y el error sale en un `Alert`. Lo del chef se vacía con `logout`, `login` y `register`. Probado con el backend real (plato de prueba creado y borrado): reactivar sin imagen (400), stock, descuento y quitarlo, reactivar y pausar, eliminar con el plato en una cesta (queda pausado) y sin historial (desaparece), y 401. **Falta ver Redux DevTools.**
     - [x] 15.12.2 `PublicarPlato` (ya sin `fetch`): `fetchPlatoPropio` (campo `platoPropio`), `createPlato`, `updatePlato` y `uploadImagenPlato`. El guardado en tiempos encadena los thunks con `.then` (decisión #20) y las fotos se suben de a una; errores con texto fijo. Probado con el backend real (platos de prueba creados y borrados): publicar solo con archivos (crear, 2 subidas en orden y publicar), imagen inválida al crear (pasa a `/publicar/{id}`) y corrección, editar, sin conexión (simulado en el navegador), 401, y plato inexistente o ajeno. **Falta ver Redux DevTools.**
   - [x] 15.13 `subpedidosSlice`: `updateEstadoSubpedido`; `PedidosRecibidos` usa `fetchSubpedidosChef` y ya no tiene `fetch`. Sin `.then` ni Toast; el globito del `Header` se actualiza solo porque lee la misma lista. **Con esto no queda ningún `fetch(` en `src/`.** Probado el `GET` con el backend real (lista vacía, también en Mis ventas); avanzar (200), 409 y 401 **contra un backend simulado**. **Falta avanzar un pedido con el real y ver Redux DevTools.**
-  - [ ] 15.14 Limpieza: `leerRespuesta`, `useState` de datos duplicados, `README`, `GUION-DEFENSA-REDUX.md` y toda la sección 10.
+  - [x] 15.14 Limpieza: no quedan `leerRespuesta`, `AbortController` ni datos del backend en `useState`; `README`, `GUION-DEFENSA-REDUX.md`, `.env.example` y este archivo al día. Checklist de la sección 10: lint, build y búsquedas sin coincidencias indebidas. **Falta (lo marca el 15 abierto):** mirar Redux DevTools; con el backend real, `/admin`, reseñar y avanzar un pedido. `GUION-DEMO.md` sigue describiendo la 2.ª entrega.
   - **Pendientes conocidos de la migración (a confirmar):** (1) se perdió el aviso "Ingresaste como X" (salía de `iniciarSesion`; un efecto que llame a `setAviso` lo rechaza `react-hooks/set-state-in-effect`); (2) ~~el nombre del `Header` no se actualiza al editar el perfil~~ (resuelto en el 15.11.1); (3) el 404 del detalle de un plato se detecta con `error.includes('404')` porque el thunk solo guarda `action.error.message`; (4) sin `AbortController`, dos respuestas cruzadas de `fetchPlatos` podrían pisarse al escribir rápido en el catálogo.
-  - Sin migrar a propósito: solo el aviso/Toast (es estado de UI). El resto del acceso al backend entra en los pasos 15.8 a 15.14.
+  - Sin migrar a propósito: solo el aviso/Toast y el resto del estado de interfaz.
 
 - [x] **16 Más componentes, una sola función cada uno (A1, 16/11)**: extracciones sin cambiar el comportamiento, un commit por componente. `MisPedidos` (`ResenaDialog`, `PagoDialog`, `PedidosLista`), `Perfil` (`PasswordForm`, `DatosCuentaForm`), `Admin` (`PagosPanel`, `UsuariosPanel`, `UsuarioDetalleDialog`, `CategoriaEditDialog`), `Header` (`MenuMovil` y enlaces por rol en una constante), `Registro` (`FormField`, `Alert` y `RegistroAside`) y `PublicarPlato` (`FormField`). `FormField` suma `placeholder`, `hint`, `min` y `step`. **Límite:** `Admin` (648), `PublicarPlato` (443) y `Perfil` (394) no llegan a ~250 líneas porque su estado y sus handlers se quedan en la vista (sin hooks propios ni helpers compartidos).
 - [x] **17 Moderación de reseñas**:
@@ -650,5 +589,5 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
 - Buscar en `src/`: `forEach`, `==` que no sea `===`, `document.`, `window.`, `alert(`, `confirm(`, `prompt(`, `sessionStorage`, `localStorage`, `let `, `var ` y `try` (este último solo en `login` y `register` de `authSlice`). **No debe quedar ninguna coincidencia** (en la 3.ª entrega `localStorage` ya no tiene excepciones; `document.getElementById` de `main.jsx` es la única heredada de Vite).
 - Probar en el navegador: caso de éxito, validación, credenciales inválidas, token ausente o vencido, falta de permisos, error de red (backend caído), que no se dupliquen registros y que la pantalla se actualice sin F5 ni GET adicional.
 - Abrir **Redux DevTools** y comprobar `@@INIT`, `/pending` y `/fulfilled` (o `/rejected` con el backend caído) del paso.
-- **Cero `fetch(` en `src/`** (obligatorio al cerrar el 15.14; en los pasos intermedios solo puede quedar en lo que falta migrar). Que los componentes de `components/` no tengan `fetch` ni `axios` (las llamadas viven en los slices), que `axios` esté solo dentro de `src/components/Redux/`, que `rejectWithValue` aparezca solo en `login` y `register`, que no haya carpetas nuevas en `src/`, que ningún dato migrado viva también en un `useState` y que el token exista solo en `state.auth`.
+- **Cero `fetch(` en `src/`.** Que los componentes de `components/` no tengan `fetch` ni `axios` (las llamadas viven en los slices), que `axios` esté solo dentro de `src/components/Redux/`, que `rejectWithValue` aparezca solo en `login` y `register`, que no haya carpetas nuevas en `src/`, que ningún dato migrado viva también en un `useState` y que el token exista solo en `state.auth`.
 - Actualizar este checklist de la hoja de ruta y listar los `TODO(backend)` que quedaron.

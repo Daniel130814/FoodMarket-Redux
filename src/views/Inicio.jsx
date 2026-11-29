@@ -61,7 +61,7 @@ function Inicio({ onAdd }) {
     setBusqueda(event.target.value)
   }
 
-  // Va al catálogo con el texto en el state de la navegación (sin fetch acá); vacío = sin filtro.
+  // Va al catálogo con el texto en el state de la navegación (sin pedir nada acá); vacío = sin filtro.
   const buscar = (event) => {
     event.preventDefault()
     navigate('/catalogo', { state: { nombre: busqueda.trim() } })

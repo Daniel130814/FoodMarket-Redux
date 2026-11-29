@@ -10,9 +10,8 @@ Este repositorio corresponde al **Front-End de Appetitos**, construido con **Rea
 - **Vite:** entorno de desarrollo y generación de la aplicación para producción.
 - **React Router:** navegación entre vistas y rutas protegidas por rol.
 - **Tailwind CSS 3:** única librería de estilos, con los tokens de diseño de Appetitos.
-- **Redux Toolkit y React-Redux:** estado global de la sesión, los GET públicos, el CRUD de categorías y la cesta (3.ª entrega).
-- **Axios:** llamadas a la API de lo que vive en Redux, solo dentro de los slices.
-- **fetch nativo:** el resto de las llamadas (escrituras y GET privados), como en la 2.ª entrega.
+- **Redux Toolkit y React-Redux:** estado global de la sesión y de todos los datos que vienen del backend (3.ª entrega).
+- **Axios:** todas las llamadas a la API, solo dentro de los slices.
 - **ESLint:** revisión estática del código.
 
 Solo se usa JavaScript (archivos `.jsx`).
@@ -23,7 +22,7 @@ La app tiene tres tipos de cuenta, cada uno con su propio recorrido:
 
 - **Cliente:** explora el catálogo (con filtros), mira el detalle de un plato, arma su cesta, elige un domicilio y confirma el pedido, lo paga, sigue su estado y deja una reseña cuando se lo entregan.
 - **Chef:** publica, edita, pausa y elimina sus platos (con imágenes por URL o subidas desde su equipo), maneja su stock y sus descuentos, y avanza los pedidos que le tocan (Recibido, Cocinando, En camino, Entregado).
-- **Administrador:** aprueba o rechaza los pagos de los clientes, crea cuentas con el rol que quiera, edita el nombre, el apellido, el correo y el rol de cualquier usuario, y crea, edita y elimina las categorías de los platos.
+- **Administrador:** aprueba o rechaza los pagos de los clientes, crea cuentas con el rol que quiera, edita el nombre, el apellido, el correo y el rol de cualquier usuario, crea, edita y elimina las categorías de los platos y modera las reseñas.
 
 Las tres cuentas pueden ver y editar sus propios datos y cambiar su contraseña en **Mi perfil** (haciendo clic en su nombre del Header).
 
@@ -36,6 +35,7 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 | `/`                  | Inicio                                       | Público |
 | `/catalogo`          | Catálogo de platos                           | Público |
 | `/plato/:id`         | Detalle del plato y sus reseñas              | Público |
+| `/chef/:userId`      | Perfil público del chef                      | Público |
 | `/ingreso`           | Ingreso (login)                              | Público |
 | `/registro`          | Registro (cliente o chef)                    | Público |
 | `/cesta`             | Cesta                                        | Cliente |
@@ -45,7 +45,8 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 | `/publicar`          | Publicar un plato nuevo                      | Chef    |
 | `/publicar/:id`      | Editar un plato                              | Chef    |
 | `/pedidos-recibidos` | Pedidos que le tocan al chef                 | Chef    |
-| `/admin`             | Administración de pagos, usuarios y categorías | Admin |
+| `/dashboard`         | Mis ventas: números y platos más vendidos    | Chef    |
+| `/admin`             | Administración de pagos, usuarios, categorías y reseñas | Admin |
 | `/perfil`            | Mi perfil: ver y editar nombre, apellido y correo | Cliente, Chef, Admin |
 | cualquier otra       | Página no encontrada (404)                   | Público |
 
@@ -53,32 +54,37 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 
 ## Estructura de `src/`
 
-- `views/`: una vista por pantalla; tiene el estado y las llamadas a la API.
+- `views/`: una vista por pantalla; despacha los thunks, lee el store y guarda solo el estado de la interfaz (formularios, diálogos, pestañas).
 - `components/`: piezas de interfaz reutilizables (Header, PlatoCard, Dialog, etc.), ordenadas en subcarpetas por dominio: `comunes/`, `layout/`, `platos/`, `cesta/`, `pedidos/`, `chef/`, `auth/` y `admin/`. Solo reciben props y avisan hacia arriba: no hacen llamadas a la API.
 - `components/Redux/`: el store y un slice por dominio (ver la sección siguiente). Es la única parte que usa Axios.
-- `App.jsx` y `main.jsx`: punto de entrada. `main.jsx` envuelve la app con `Provider` (Redux) y `BrowserRouter`; `App.jsx` define las rutas, tiene los handlers de la cesta (despachan los thunks) y guarda el aviso (Toast).
+- `App.jsx` y `main.jsx`: punto de entrada. `main.jsx` envuelve la app con `Provider` (Redux) y `BrowserRouter`; `App.jsx` define las rutas, tiene los handlers de la cesta (despachan los thunks), cierra la sesión vencida y guarda el aviso (Toast).
 
 ## Redux (3.ª entrega)
 
-Redux Toolkit maneja la sesión, los GET públicos, el CRUD de categorías y la cesta del cliente. Cada slice está en `src/components/Redux/` con sus thunks (`createAsyncThunk` + Axios) y guarda la lista con el nombre del dominio (`platos`, `categorias`, etc.), más `loading` y `error` globales. El store (`store.js`) los junta con `configureStore` y `main.jsx` lo reparte con `Provider`.
+Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axios se usa solo dentro de los slices. Cada slice está en `src/components/Redux/` con sus thunks (`createAsyncThunk` + Axios) y guarda los datos con el nombre del dominio (`platos`, `categorias`, etc.), más `loading` y `error`. Los que escriben suman `errorEscritura`. El store (`store.js`) los junta con `configureStore` y `main.jsx` lo reparte con `Provider`.
 
 | Slice (`state.<clave>`) | Qué guarda | Thunks |
 | ----------------------- | ---------- | ------ |
 | `auth` | Sesión: `user`, `token`, `isAuthenticated`, `loading`, `error` | `login`, `register` y el reducer `logout` |
-| `platos` | `platos` (con filtros), `platoActual` (detalle) y `recomendado` (portada) | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado` |
-| `categorias` | `categorias` y `errorEscritura` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
+| `platos` | `platos` (con filtros), `platoActual` (detalle), `recomendado` (portada), `misPlatos` y `platoPropio` (chef) | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado`, `fetchMisPlatos`, `fetchPlatoPropio`, `createPlato`, `updatePlato`, `uploadImagenPlato`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento`, `deletePlato` |
+| `categorias` | `categorias` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
 | `ingredientes` | `ingredientes` para armar un plato | `fetchIngredientes` |
-| `resenas` | `resenas` de un plato, de un chef o todas, y `errorEscritura` | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `deleteResena` |
-| `subpedidos` | `subpedidos` del chef (dashboard y globito del Header) | `fetchSubpedidosChef` |
-| `carrito` | `carrito` (`id`, `items`, `totalEstimado`) y `errorEscritura` | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
+| `resenas` | `resenas` de un plato, de un chef o todas | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `createResena`, `deleteResena` |
+| `chefProfiles` | `chefProfiles` (la presentación de cada chef) | `fetchChefProfiles`, `createChefProfile`, `updateChefProfile`, `updateFotoChef` |
+| `carrito` | `carrito` (`id`, `items`, `totalEstimado`) | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
+| `domicilios` | `domicilios` del cliente | `fetchDomicilios`, `createDomicilio` |
+| `pedidos` | `pedidos` del cliente | `fetchPedidos`, `createPedido` (checkout), `cancelarPedido` |
+| `pagos` | `pagos` (los propios o, para el ADMIN, todos) | `fetchPagos`, `createPago`, `updateEstadoPago` |
+| `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
+| `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
 
-**Recorrido de un GET** (por ejemplo, el catálogo): la vista hace `dispatch(fetchPlatos(filtros))` en un `useEffect` → el thunk pide `GET /platos` con Axios → el slice pasa por `pending` (`loading = true`), `fulfilled` (`platos = action.payload`) o `rejected` (`error`) → la vista lee `{ platos, loading, error }` con `useSelector`. Las rutas públicas no mandan token.
+**Recorrido de un GET** (por ejemplo, el catálogo): la vista hace `dispatch(fetchPlatos(filtros))` en un `useEffect` → el thunk pide `GET /platos` con Axios → el slice pasa por `pending` (`loading = true`), `fulfilled` (`platos = action.payload`) o `rejected` (`error`) → la vista lee `{ platos, loading, error }` con `useSelector`. Las rutas públicas no mandan token; las privadas lo reciben en el argumento del thunk.
 
-**Recorrido de una escritura** (categorías, solo ADMIN): el formulario hace `dispatch(createCategoria({ description, token }))` y se cierra al instante, sin esperar el resultado → el thunk hace el `POST` → en `fulfilled` el slice agrega la categoría devuelta (`[...state.categorias, action.payload]`). Editar usa `findIndex` y reemplaza; borrar usa `filter` con el id que devuelve el thunk. Nunca se vuelve a pedir la lista. Las escrituras no tocan `loading` (la lista no desaparece mientras se guarda): su error va en `errorEscritura`, que `Admin` traduce a un texto fijo según el código (409, que distingue nombre repetido de categoría asignada; 403; 404) y muestra arriba de la lista. Un 401 cierra la sesión.
+**Recorrido de una escritura:** el handler hace `dispatch(...)` → el thunk llama al backend → en `fulfilled` el slice actualiza los datos con lo que devuelve el backend (crear: `[...state.x, action.payload]`; editar: `findIndex`; borrar: `filter`). Nunca se vuelve a pedir la lista. Las escrituras no tocan `loading`: su error va en `errorEscritura` y la vista lo traduce a un texto fijo según el código. Un 401 cierra la sesión.
 
-**Recorrido de la cesta** (solo CLIENTE): al ingresar, `App` despacha `fetchCarrito`; `Header`, `Carrito` y `Checkout` leen `state.carrito` con `useSelector`. Agregar y cambiar cantidad reemplazan la cesta con la que devuelve el backend; quitar usa `filter` y recalcula el total; vaciar la deja sin ítems. Después del checkout se despacha `carritoVaciado`, y al cerrar sesión el slice vuelve a su estado inicial. `App` lee el resultado de cada `dispatch` en un `.then` para mostrar el aviso o el error (texto fijo según el código). Ninguna escritura vuelve a pedir `GET /carrito`.
+**Cuándo se espera el resultado** (`.then` después de `dispatch`): solo cuando el paso siguiente depende de él. Checkout → pago; guardar un plato → subir sus fotos → publicar; presentación del chef → foto; el diálogo de reseña (queda abierto si la rechazan); datos y contraseña de Mi perfil; la cesta (avisos y «Volver a pedir»); el borrado de reseñas y el aviso de pedidos por atender del Header.
 
-Todavía **no** están en Redux y siguen con `fetch` en la vista: las escrituras de todo lo que no sea categorías, reseñas y cesta (POST, PUT, PATCH y DELETE) y los GET privados (pedidos, pagos, domicilios, perfil, administración de pagos y usuarios, y perfiles de chef).
+**Subida de archivos:** el thunk arma un `FormData` con el campo `file` y lo manda con Axios sin escribir el `Content-Type`.
 
 ## Ejecución local
 
@@ -112,7 +118,7 @@ npm run lint     # Revisa el código con ESLint
 
 ## Sesión
 
-El login guarda el token JWT solo en el store de Redux (`state.auth`), sin `localStorage`, `sessionStorage` ni cookies. **Al recargar la página (F5) la sesión se pierde** y hay que volver a ingresar. Las rutas privadas mandan el token en `Authorization: Bearer`, y las públicas no lo mandan. Si el backend responde 401 en un pedido privado, se despacha `logout` y se manda a `/ingreso`, aunque la acción se haya hecho desde una página pública. «Salir» también vacía la cesta.
+El login guarda el token JWT solo en el store de Redux (`state.auth`), sin `localStorage`, `sessionStorage` ni cookies. **Al recargar la página (F5) la sesión se pierde** y hay que volver a ingresar. Las rutas privadas mandan el token en `Authorization: Bearer`, y las públicas no lo mandan. Si el backend responde 401 en un pedido privado, se despacha `logout` y se manda a `/ingreso`, aunque la acción se haya hecho desde una página pública. Al cerrar sesión (y otra vez al ingresar) se vacían los datos privados del store.
 
 ## Limitaciones conocidas del backend
 

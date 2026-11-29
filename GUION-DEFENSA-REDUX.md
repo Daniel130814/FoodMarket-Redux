@@ -4,17 +4,22 @@
 
 `main.jsx` envuelve la app con `<Provider store={store}>`. `store.js` junta los slices con `configureStore`. Todo vive en `src/components/Redux/` (carpeta plana, como la demo de la profesora).
 
-| `state.<clave>` | Guarda | Thunks |
-| --- | --- | --- |
-| `auth` | `user`, `token`, `isAuthenticated`, `loading`, `error` | `login`, `register`, reducer `logout` |
-| `platos` | `platos`, `platoActual`, `recomendado` | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado` |
-| `categorias` | `categorias`, `errorEscritura` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
-| `ingredientes` | `ingredientes` | `fetchIngredientes` |
-| `resenas` | `resenas`, `errorEscritura` | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `deleteResena` |
-| `subpedidos` | `subpedidos` del chef | `fetchSubpedidosChef` |
-| `carrito` | `carrito` (`id`, `items`, `totalEstimado`), `errorEscritura` | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito`, reducer `carritoVaciado` |
+| Slice (`state.<clave>`) | Qué guarda | Thunks |
+| ----------------------- | ---------- | ------ |
+| `auth` | Sesión: `user`, `token`, `isAuthenticated`, `loading`, `error` | `login`, `register` y el reducer `logout` |
+| `platos` | `platos` (con filtros), `platoActual` (detalle), `recomendado` (portada), `misPlatos` y `platoPropio` (chef) | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado`, `fetchMisPlatos`, `fetchPlatoPropio`, `createPlato`, `updatePlato`, `uploadImagenPlato`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento`, `deletePlato` |
+| `categorias` | `categorias` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
+| `ingredientes` | `ingredientes` para armar un plato | `fetchIngredientes` |
+| `resenas` | `resenas` de un plato, de un chef o todas | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `createResena`, `deleteResena` |
+| `chefProfiles` | `chefProfiles` (la presentación de cada chef) | `fetchChefProfiles`, `createChefProfile`, `updateChefProfile`, `updateFotoChef` |
+| `carrito` | `carrito` (`id`, `items`, `totalEstimado`) | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
+| `domicilios` | `domicilios` del cliente | `fetchDomicilios`, `createDomicilio` |
+| `pedidos` | `pedidos` del cliente | `fetchPedidos`, `createPedido` (checkout), `cancelarPedido` |
+| `pagos` | `pagos` (los propios o, para el ADMIN, todos) | `fetchPagos`, `createPago`, `updateEstadoPago` |
+| `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
+| `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
 
-Cada slice tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT.
+Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT.
 
 ## 2. Recorrido de un GET (el catálogo)
 
@@ -39,6 +44,16 @@ Cada slice tiene `loading` y `error` globales y los nombres del dominio (no `ite
 - **Cerrar sesión:** el slice escucha `logout` y vuelve a `initialState`.
 - **Errores:** sin `rejectWithValue`; `App` traduce el código (400 y 409: sin stock o plato no disponible; 403; 404; sin conexión) y un 401 cierra la sesión y manda a `/ingreso`.
 
+## 3 ter. Escrituras que esperan el resultado
+
+- **Checkout:** `createPedido` y, con el id del pedido, `createPago`.
+- **Publicar un plato:** `createPlato` o `updatePlato`, después `uploadImagenPlato` de a una (en fila, con `reduce`) y, si hacía falta, un `updatePlato` final para publicar.
+- **Presentación del chef:** `createChefProfile` o `updateChefProfile` y después `updateFotoChef`.
+- **Reseña, datos y contraseña:** el diálogo o el formulario necesitan saber si salió bien para cerrar o mostrar el error junto al campo.
+- Se lee `resultado.error` y `resultado.payload`. Sin `.unwrap()` ni `await`.
+- **Archivos:** el thunk arma un `FormData` con el campo `file`; no se escribe el `Content-Type`.
+- **El resto de las escrituras** hace `dispatch` y cierra el diálogo o el formulario, sin esperar.
+
 ## 4. Por qué no hay Redux Persist ni `localStorage`
 
 - La profesora prohibió `localStorage` en esta entrega (por criterio del equipo, tampoco `sessionStorage` ni cookies).
@@ -47,25 +62,28 @@ Cada slice tiene `loading` y `error` globales y los nombres del dominio (no `ite
 
 ## 5. Respuestas cortas a preguntas probables
 
-- **¿Por qué Redux y no props?** Porque la sesión, los platos y las categorías se usan en muchas vistas; el store los comparte sin pasarlos de padre a hijo.
+- **¿Por qué Redux y no props?** Porque los datos del backend se usan en muchas vistas; el store los comparte sin pasarlos de padre a hijo.
 - **¿Qué hace `createAsyncThunk`?** Genera las acciones `pending`, `fulfilled` y `rejected` de un pedido asíncrono; el slice las escucha en `extraReducers`.
-- **¿Dónde está Axios?** Solo dentro de los slices. Ningún componente hace `fetch` ni `axios` en lo migrado.
+- **¿Dónde está Axios?** Solo dentro de los slices. No queda ningún `fetch`.
 - **¿Por qué no hay `try/catch`?** Estilo de la profesora. Solo `login` y `register` lo usan, con `rejectWithValue`, para mostrar el mensaje del backend (credenciales inválidas, usuario duplicado).
 - **¿Cómo se actualiza la lista sin volver a pedirla?** Con lo que devuelve el backend en `fulfilled`: spread, `findIndex` o `filter`.
-- **¿Qué pasa con un 401?** Se despacha `logout` y se manda a `/ingreso`. Lo resuelve un efecto en `Admin` (categorías) y en `Dashboard`; en la cesta, `App` al leer el resultado del `dispatch`. El `Header` no lo maneja.
+- **¿Cómo se muestran los errores sin `rejectWithValue`?** El thunk solo guarda `"Request failed with status code 409"`; cada vista traduce el código a un texto en español. Se pierde el mensaje exacto del backend.
+- **¿Qué pasa con un 401?** Se cierra la sesión (`logout`) y se va a `/ingreso`. Lo detecta un efecto en la vista que mira `error` y `errorEscritura` del slice; en la cesta, la reseña y su borrado se mira el resultado del `dispatch`. El `Header` no lo maneja.
+- **¿Por qué los slices privados escuchan el ingreso además de `logout`?** Un pedido que respondía después del `logout` dejaba un 401 viejo guardado y cerraba la sesión siguiente. Por eso se vacían con `logout`, `login.fulfilled` y `register.fulfilled`.
 - **¿Cómo vuelve el usuario después del login?** `Ingreso` y `Registro` leen `isAuthenticated`; un efecto navega a `location.state.from` (o `/`) con `replace`.
-- **¿Qué sigue sin Redux?** Los avisos (Toast), las escrituras que no son de categorías, reseñas ni cesta (incluido el checkout, que crea la orden de compra), los perfiles de chef (GET público, lo piden `Inicio`, `DetallePlato` y `PerfilChef` con `fetch`) y los GET privados (pedidos, pagos, domicilios, perfil, usuarios).
-- **¿Por qué la orden de compra no está en Redux?** Priorizamos la cesta. `Checkout`, `MisPedidos` y los pagos siguen con `fetch` y `useState`; sería el próximo slice.
+- **¿Qué sigue sin Redux?** Solo el estado de la interfaz: el aviso (Toast), formularios, diálogos, pestañas y filtros.
 - **¿Por qué `errorEscritura` aparte de `error`?** Varias vistas ocultan la lista cuando `error` no es `null`; un borrado fallido no debe hacerla desaparecer.
-- **¿Por qué quedan `.then` después de `dispatch`?** En la cesta, `App` lee `resultado.error` para mostrar el aviso o el error, y "Volver a pedir" lo necesita para agregar los platos de a uno. Además hay 3 anteriores: el Toast de "pedidos por atender" del `Header` (necesita recordar la cantidad anterior sin `useRef`) y los del borrado de reseñas (`Admin` y `DetallePlato`). No encontramos equivalente en el material de la profesora y lo consultamos.
+- **¿Por qué `usuarios` tiene `loadingDetalle`?** Con un solo `loading`, abrir un usuario tapaba toda la vista de administración y cerraba el diálogo.
+- **¿Por qué quedan `.then` después de `dispatch`?** La regla es no usarlos. Quedan donde el paso siguiente depende del resultado (ver 3 ter), en la cesta, en el borrado de reseñas y en el aviso de pedidos por atender del `Header`.
+- **¿Cómo se entera la sesión de un cambio de perfil?** `authSlice` escucha `updateMiUsuario.fulfilled` y actualiza el nombre del `Header`.
 - **¿Por qué `authSlice` separado de usuarios?** La sesión (quién está logueado, token, rol) no es la entidad usuarios del panel Admin.
-- **¿Cómo se verificó?** Contra el backend real y con Redux DevTools: `@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` (o `/rejected`). **La cesta se probó contra el backend real el 29/11; falta mirarla en Redux DevTools.**
+- **¿Cómo se verificó?** En el navegador, la mayoría de los flujos contra el backend real. Con un backend simulado: `/admin` (usuarios y pagos), reseñar y avanzar un pedido. **Falta repetirlos con el real y mirar las acciones en Redux DevTools** (`@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` o `/rejected`).
 
 ## 6. Preguntas para la profesora (consulta del lunes)
 
 1. ¿Podemos usar **Redux Persist** aunque guarde el token en `localStorage`?
-2. ¿Cómo manejamos la **redirección después del login** y los **errores de las escrituras** (hoy un efecto navega y la vista traduce el código de Axios) sin `.then` ni `rejectWithValue`?
-3. El carrito ya está en Redux: ¿la **orden de compra** (pedidos y pagos) también tiene que estar? ¿Está bien leer el resultado del `dispatch` en un `.then` para mostrar los avisos?
+2. ¿Está bien mostrar los **errores de las escrituras** traduciendo el código de Axios, sin `rejectWithValue`?
+3. ¿Está bien leer el resultado del `dispatch` en un **`.then`** cuando el paso siguiente depende de él (pago después del pedido, fotos después del plato)?
 4. ¿Se acepta un campo `errorEscritura` aparte del `error` global, para que una escritura fallida no oculte la lista?
 5. ¿Alcanza con un `authSlice` separado, o prefiere el token dentro de un slice de usuario?
 
