@@ -18,8 +18,13 @@ import { deleteResena, fetchResenas } from '../components/Redux/resenasSlice'
 import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
 import { fetchPagos, updateEstadoPago } from '../components/Redux/pagosSlice'
 import Alert from '../components/comunes/Alert'
-
-const API_URL = import.meta.env.VITE_API_URL
+import {
+  createUsuario,
+  fetchUsuarioById,
+  fetchUsuarios,
+  updateRolUsuario,
+  updateUsuario,
+} from '../components/Redux/usuariosSlice'
 
 // Texto fijo para el error de una escritura de categorías (el mensaje de Axios termina en el código HTTP).
 // operacion ('guardar' o 'eliminar') hace falta porque el 409 significa algo distinto en cada una.
@@ -44,11 +49,32 @@ const mensajeCategoria = (error, operacion) => {
   return 'No pudimos completar la operación.'
 }
 
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
+// Título del aviso y texto del 400 según la escritura de usuarios: el backend usa el mismo código para cosas distintas.
+const TEXTOS_USUARIO = {
+  crear: { titulo: 'No pudimos crear la cuenta', error400: 'Ya existe una cuenta con ese usuario o correo.' },
+  editar: { titulo: 'No pudimos guardar los cambios', error400: 'Ese correo ya lo usa otra cuenta.' },
+  rol: { titulo: 'No pudimos cambiar el rol', error400: 'No podés quitarte a vos mismo el rol de administrador.' },
+}
+
+// Texto fijo para un error de usuarios (el mensaje de Axios termina en el código HTTP). operacion: 'crear', 'editar' o 'rol'.
+const mensajeUsuario = (error, operacion) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400')) {
+    return TEXTOS_USUARIO[operacion].error400
+  }
+  if (error.includes('409')) {
+    return 'No se puede quitar el rol de chef mientras tenga platos publicados o agotados, o pedidos sin terminar.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para administrar usuarios.'
+  }
+  if (error.includes('404')) {
+    return 'El usuario no existe.'
+  }
+  return 'No pudimos completar la operación.'
+}
 
 // Texto fijo para el error al cambiar el estado de un pago (el mensaje de Axios termina en el código HTTP).
 const mensajeEstadoPago = (error) => {
@@ -97,23 +123,6 @@ const ETIQUETAS_ROL = {
 
 const FORM_VACIO = { username: '', nombre: '', apellido: '', email: '', password: '', role: 'CLIENTE' }
 
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
-
-// GET con token; las listas vacías llegan como null. signal (opcional) permite cancelar el pedido.
-const pedirPrivado = (ruta, token, signal) =>
-  fetch(`${API_URL}${ruta}`, { headers: { Authorization: `Bearer ${token}` }, signal })
-    .then(leerRespuesta)
-    .then((data) => data ?? [])
-
 // Valida con las reglas de UserRequest (ENDPOINTS.md 3.2). Devuelve un mensaje por campo con error; vacío si está bien.
 const validar = (datos) => ({
   ...((datos.username.trim().length < 3 || datos.username.trim().length > 50) && {
@@ -152,11 +161,18 @@ function Admin({ onSesionVencida, onAviso }) {
     errorEscritura: errorEstadoPago,
   } = useSelector((state) => state.pagos)
 
-  // Carga y error de los usuarios.
-  const [cargandoUsuarios, setCargandoUsuarios] = useState(true)
-  const [errorUsuarios, setErrorUsuarios] = useState(null)
-
-  const [usuarios, setUsuarios] = useState([])
+  // Los usuarios vienen del store; errorEscritura es el error de la última escritura (crear, editar o cambiar el rol).
+  const {
+    usuarios,
+    usuarioActual,
+    loading: cargandoUsuarios,
+    error: errorUsuarios,
+    loadingDetalle,
+    errorDetalle,
+    errorEscritura: errorUsuario,
+  } = useSelector((state) => state.usuarios)
+  // Última escritura de usuarios que se despachó: 'crear', 'editar' o 'rol'.
+  const [operacionUsuario, setOperacionUsuario] = useState('crear')
 
   // Las categorías vienen del store; errorEscritura es el error de la última escritura (crear, editar o eliminar).
   const { categorias, errorEscritura } = useSelector((state) => state.categorias)
@@ -178,31 +194,31 @@ function Admin({ onSesionVencida, onAviso }) {
 
   const [pestana, setPestana] = useState('pagos')
 
-  // Formulario de usuario nuevo: abierto, datos, errores por campo y error del backend.
+  // Formulario de usuario nuevo: abierto, datos y errores por campo.
   const [mostrarForm, setMostrarForm] = useState(false)
   const [form, setForm] = useState(FORM_VACIO)
   const [erroresForm, setErroresForm] = useState({})
-  const [errorCrear, setErrorCrear] = useState(null)
 
   // Diálogo de pago: { pagoId, estado nuevo } o null si está cerrado.
   const [accion, setAccion] = useState(null)
 
-  // Diálogo de detalle: id abierto (null = cerrado), usuario, carga y error.
+  // Diálogo de detalle: id abierto (null = cerrado). El usuario sale del store, solo si es el del id abierto.
   const [usuarioAbiertoId, setUsuarioAbiertoId] = useState(null)
-  const [detalle, setDetalle] = useState(null)
-  const [cargandoDetalle, setCargandoDetalle] = useState(false)
-  const [errorDetalle, setErrorDetalle] = useState(null)
+  const detalle = usuarioActual !== null && usuarioActual.id === usuarioAbiertoId ? usuarioActual : null
+  const cargandoDetalle = loadingDetalle || (detalle === null && errorDetalle === null)
 
-  // Edición del usuario: campos, errores por campo, error del backend y PUT en curso (evita el doble envío).
-  const [formEdicion, setFormEdicion] = useState({ nombre: '', apellido: '', email: '' })
+  // Edición del usuario: lo escrito (null si no se tocó nada: se muestra lo guardado) y errores por campo.
+  const [edicionUsuario, setFormEdicion] = useState(null)
+  const formEdicion = edicionUsuario ?? {
+    nombre: detalle?.nombre ?? '',
+    apellido: detalle?.apellido ?? '',
+    email: detalle?.email ?? '',
+  }
   const [erroresEdicion, setErroresEdicion] = useState({})
-  const [errorGuardarEdicion, setErrorGuardarEdicion] = useState(null)
-  const [guardandoEdicion, setGuardandoEdicion] = useState(false)
 
-  // Cambio de rol (independiente de la edición): rol elegido, error del backend y PATCH en curso.
-  const [rolElegido, setRolElegido] = useState('CLIENTE')
-  const [errorRol, setErrorRol] = useState(null)
-  const [cambiandoRol, setCambiandoRol] = useState(false)
+  // Cambio de rol (independiente de la edición): el elegido o, si no se tocó, el actual.
+  const [rolNuevo, setRolElegido] = useState(null)
+  const rolElegido = rolNuevo ?? detalle?.role ?? 'CLIENTE'
 
   // Al abrir: los pagos de todos los clientes.
   useEffect(() => {
@@ -218,21 +234,20 @@ function Admin({ onSesionVencida, onAviso }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorPagos, errorEstadoPago])
 
-  // Al abrir: GET /users.
+  // Al abrir: las cuentas.
   useEffect(() => {
-    pedirPrivado('/users', token)
-      .then((listaUsuarios) => setUsuarios(listaUsuarios))
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setErrorUsuarios(mensajeDe(fallo))
-      })
-      .finally(() => setCargandoUsuarios(false))
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
+    dispatch(fetchUsuarios({ token }))
+  }, [dispatch, token])
+
+  // Un 401 al pedir o modificar usuarios (token vencido) cierra la sesión.
+  useEffect(() => {
+    const errores = [errorUsuarios, errorDetalle, errorUsuario]
+    if (errores.some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
+  }, [errorUsuarios, errorDetalle, errorUsuario])
 
   // Las reseñas y las categorías, al abrir (rutas públicas, sin token).
   useEffect(() => {
@@ -249,37 +264,12 @@ function Admin({ onSesionVencida, onAviso }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorEscritura])
 
-  // GET /users/{id} cada vez que se abre el detalle de un usuario.
+  // El usuario se pide cada vez que se abre su detalle.
   useEffect(() => {
-    if (usuarioAbiertoId === null) {
-      return
+    if (usuarioAbiertoId !== null) {
+      dispatch(fetchUsuarioById({ id: usuarioAbiertoId, token }))
     }
-
-    // Se cancela si se cierra el diálogo o se elige otro usuario: una respuesta vieja no pisa los datos del nuevo.
-    const controlador = new AbortController()
-
-    pedirPrivado(`/users/${usuarioAbiertoId}`, token, controlador.signal)
-      .then((data) => {
-        setDetalle(data)
-        setFormEdicion({ nombre: data.nombre, apellido: data.apellido, email: data.email })
-        setRolElegido(data.role)
-        setCargandoDetalle(false)
-      })
-      .catch((fallo) => {
-        if (fallo.name === 'AbortError') {
-          return
-        }
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setErrorDetalle(mensajeDe(fallo))
-        setCargandoDetalle(false)
-      })
-
-    return () => controlador.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usuarioAbiertoId, token])
+  }, [dispatch, usuarioAbiertoId, token])
 
   if (cargandoPagos || cargandoUsuarios) {
     return <LoadingState message="Cargando los pagos..." />
@@ -308,10 +298,9 @@ function Admin({ onSesionVencida, onAviso }) {
     setMostrarForm(false)
     setForm(FORM_VACIO)
     setErroresForm({})
-    setErrorCrear(null)
   }
 
-  // Crea un usuario (POST /users/createUser) y lo suma a la lista sin volver a pedirla.
+  // Crea un usuario: el slice lo suma a la lista. El formulario se cierra al instante.
   const crearUsuario = (event) => {
     event.preventDefault()
 
@@ -321,35 +310,17 @@ function Admin({ onSesionVencida, onAviso }) {
       return
     }
 
-    setErrorCrear(null)
-    fetch(`${API_URL}/users/createUser`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({
-        username: form.username.trim(),
-        nombre: form.nombre.trim(),
-        apellido: form.apellido.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        role: form.role,
-      }),
-    })
-      .then(leerRespuesta)
-      .then((creado) => {
-        setUsuarios((actuales) => [...actuales, creado])
-        cerrarForm()
-        onAviso(`Creaste la cuenta de ${creado.nombre}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setErrorCrear(mensajeDe(fallo))
-      })
+    const datos = {
+      username: form.username.trim(),
+      nombre: form.nombre.trim(),
+      apellido: form.apellido.trim(),
+      email: form.email.trim(),
+      password: form.password,
+      role: form.role,
+    }
+    setOperacionUsuario('crear')
+    dispatch(createUsuario({ datos, token }))
+    cerrarForm()
   }
 
   const cerrarFormCategoria = () => {
@@ -419,14 +390,11 @@ function Admin({ onSesionVencida, onAviso }) {
     setCategoriaAEliminar(null)
   }
 
-  // Abre el detalle: reinicia el diálogo y guarda el id (el efecto de arriba hace el GET).
+  // Abre el detalle: reinicia el diálogo y guarda el id (el efecto de arriba pide el usuario).
   const abrirDetalle = (userId) => {
-    setDetalle(null)
-    setCargandoDetalle(true)
-    setErrorDetalle(null)
+    setFormEdicion(null)
+    setRolElegido(null)
     setErroresEdicion({})
-    setErrorGuardarEdicion(null)
-    setErrorRol(null)
     setUsuarioAbiertoId(userId)
   }
 
@@ -441,9 +409,9 @@ function Admin({ onSesionVencida, onAviso }) {
     }
   }
 
-  // Guarda la edición (PUT /users/{id}) y reemplaza al usuario en la lista sin volver a pedirla.
+  // Guarda la edición: el slice reemplaza al usuario en la lista. El diálogo se cierra al instante.
   const guardarEdicion = () => {
-    if (detalle === null || guardandoEdicion) {
+    if (detalle === null) {
       return
     }
 
@@ -453,72 +421,25 @@ function Admin({ onSesionVencida, onAviso }) {
       return
     }
 
-    setGuardandoEdicion(true)
-    setErrorGuardarEdicion(null)
-    fetch(`${API_URL}/users/${detalle.id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({
-        nombre: formEdicion.nombre.trim(),
-        apellido: formEdicion.apellido.trim(),
-        email: formEdicion.email.trim(),
-      }),
-    })
-      .then(leerRespuesta)
-      .then((editado) => {
-        setUsuarios((actuales) => actuales.map((usuario) => (usuario.id === editado.id ? editado : usuario)))
-        cerrarDetalle()
-        onAviso(`Guardaste los cambios de ${editado.nombre}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // Un 400 ya validados los campos solo puede ser el correo repetido: va junto a ese campo; el resto, en una alerta.
-        if (fallo.status === 400) {
-          setErroresEdicion({ email: fallo.message })
-          return
-        }
-        setErrorGuardarEdicion(mensajeDe(fallo))
-      })
-      .finally(() => setGuardandoEdicion(false))
+    const datos = {
+      nombre: formEdicion.nombre.trim(),
+      apellido: formEdicion.apellido.trim(),
+      email: formEdicion.email.trim(),
+    }
+    setOperacionUsuario('editar')
+    dispatch(updateUsuario({ id: detalle.id, datos, token }))
+    cerrarDetalle()
   }
 
-  // Cambia el rol (PATCH /users/{id}/role). Errores del backend: 400 si un ADMIN se quita su propio rol, 409 si se
-  // saca CHEF a quien tiene platos o subpedidos sin terminar; se muestran en el diálogo.
+  // Cambia el rol. El diálogo queda abierto: muestra el rol nuevo o el error (400 si un ADMIN se quita su propio rol,
+  // 409 si se saca CHEF a quien tiene platos o subpedidos sin terminar).
   const cambiarRol = () => {
-    if (detalle === null || cambiandoRol || rolElegido === detalle.role) {
+    if (detalle === null || rolElegido === detalle.role) {
       return
     }
 
-    setCambiandoRol(true)
-    setErrorRol(null)
-    fetch(`${API_URL}/users/${detalle.id}/role`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ role: rolElegido }),
-    })
-      .then(leerRespuesta)
-      .then((actualizado) => {
-        setUsuarios((actuales) => actuales.map((usuario) => (usuario.id === actualizado.id ? actualizado : usuario)))
-        setDetalle(actualizado)
-        onAviso(`${actualizado.nombre} ahora es ${ETIQUETAS_ROL[actualizado.role].texto}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setErrorRol(mensajeDe(fallo))
-      })
-      .finally(() => setCambiandoRol(false))
+    setOperacionUsuario('rol')
+    dispatch(updateRolUsuario({ id: detalle.id, role: rolElegido, token }))
   }
 
   // Pagos de más nuevo a más viejo (se ordena una copia: sort modifica el array y el estado no se toca).
@@ -586,19 +507,26 @@ function Admin({ onSesionVencida, onAviso }) {
         )}
 
         {pestana === 'usuarios' && (
-          <UsuariosPanel
-            usuarios={usuarios}
-            etiquetasRol={ETIQUETAS_ROL}
-            mostrarForm={mostrarForm}
-            form={form}
-            errores={erroresForm}
-            errorCrear={errorCrear}
-            onAbrirForm={() => setMostrarForm(true)}
-            onCerrarForm={cerrarForm}
-            onChange={handleFormChange}
-            onCrear={crearUsuario}
-            onVerDetalle={abrirDetalle}
-          />
+          <>
+            {/* El error del cambio de rol no va acá: se muestra dentro del diálogo */}
+            {errorUsuario !== null && operacionUsuario !== 'rol' && (
+              <div className="mt-6">
+                <Alert title={TEXTOS_USUARIO[operacionUsuario].titulo} messages={[mensajeUsuario(errorUsuario, operacionUsuario)]} />
+              </div>
+            )}
+            <UsuariosPanel
+              usuarios={usuarios}
+              etiquetasRol={ETIQUETAS_ROL}
+              mostrarForm={mostrarForm}
+              form={form}
+              errores={erroresForm}
+              onAbrirForm={() => setMostrarForm(true)}
+              onCerrarForm={cerrarForm}
+              onChange={handleFormChange}
+              onCrear={crearUsuario}
+              onVerDetalle={abrirDetalle}
+            />
+          </>
         )}
 
         {pestana === 'categorias' && (
@@ -644,15 +572,12 @@ function Admin({ onSesionVencida, onAviso }) {
         abierto={usuarioAbiertoId !== null}
         detalle={detalle}
         cargando={cargandoDetalle}
-        errorCarga={errorDetalle}
+        errorCarga={errorDetalle === null ? null : mensajeUsuario(errorDetalle, 'editar')}
         etiquetasRol={ETIQUETAS_ROL}
         form={formEdicion}
         errores={erroresEdicion}
-        errorGuardar={errorGuardarEdicion}
-        guardando={guardandoEdicion}
         rolElegido={rolElegido}
-        cambiandoRol={cambiandoRol}
-        errorRol={errorRol}
+        errorRol={errorUsuario !== null && operacionUsuario === 'rol' ? mensajeUsuario(errorUsuario, 'rol') : null}
         onChange={handleEdicionChange}
         onRolChange={(event) => setRolElegido(event.target.value)}
         onCambiarRol={cambiarRol}

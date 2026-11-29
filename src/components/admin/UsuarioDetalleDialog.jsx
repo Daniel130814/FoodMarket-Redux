@@ -6,7 +6,7 @@ import FormField from '../comunes/FormField'
 const ROLES = ['CLIENTE', 'CHEF', 'ADMIN']
 
 // Props: abierto; detalle (usuario cargado o null); cargando; errorCarga; etiquetasRol (rol -> { texto });
-// form, errores y errorGuardar (edición de datos); guardando; rolElegido, cambiandoRol y errorRol (cambio de rol);
+// form y errores (edición de datos); rolElegido y errorRol (cambio de rol);
 // onChange (event); onRolChange (event); onCambiarRol; onGuardar; onCerrar.
 function UsuarioDetalleDialog({
   abierto,
@@ -16,10 +16,7 @@ function UsuarioDetalleDialog({
   etiquetasRol,
   form,
   errores,
-  errorGuardar,
-  guardando,
   rolElegido,
-  cambiandoRol,
   errorRol,
   onChange,
   onRolChange,
@@ -40,7 +37,6 @@ function UsuarioDetalleDialog({
     }
     return (
       <div className="mt-5 space-y-4">
-        {errorGuardar !== null && <Alert title="No pudimos guardar los cambios" messages={[errorGuardar]} />}
         <FormField label="Nombre" name="nombre" value={form.nombre} onChange={onChange} error={errores.nombre} />
         <FormField label="Apellido" name="apellido" value={form.apellido} onChange={onChange} error={errores.apellido} />
         <FormField label="Correo electrónico" name="email" type="email" value={form.email} onChange={onChange} error={errores.email} />
@@ -58,9 +54,9 @@ function UsuarioDetalleDialog({
               type="button"
               className="btn btn-secondary flex-none"
               onClick={onCambiarRol}
-              disabled={cambiandoRol || rolElegido === detalle.role}
+              disabled={rolElegido === detalle.role}
             >
-              {cambiandoRol ? 'Cambiando...' : 'Cambiar rol'}
+              Cambiar rol
             </button>
           </div>
           {errorRol !== null && <div className="mt-3"><Alert title="No pudimos cambiar el rol" messages={[errorRol]} /></div>}
@@ -74,7 +70,7 @@ function UsuarioDetalleDialog({
       open={abierto}
       title="Editar usuario"
       message={detalle === null ? 'Datos de la cuenta.' : `@${detalle.username} · ${etiquetasRol[detalle.role].texto}`}
-      confirmLabel={guardando ? 'Guardando...' : 'Guardar cambios'}
+      confirmLabel="Guardar cambios"
       confirmVariant="primary"
       cancelLabel="Cerrar"
       onConfirm={onGuardar}

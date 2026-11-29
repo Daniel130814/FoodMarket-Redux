@@ -1,11 +1,10 @@
 // Pestaña Usuarios de views/Admin: formulario de alta y lista de cuentas. No hace fetch ni guarda datos: todo viene por props.
-import Alert from '../comunes/Alert'
 import FormField from '../comunes/FormField'
 
 // Props: usuarios; etiquetasRol (rol -> { texto, clase }); mostrarForm; form (valores de los campos); errores (por
-// campo); errorCrear (del backend); onAbrirForm; onCerrarForm; onChange (event); onCrear (event, submit);
+// campo); onAbrirForm; onCerrarForm; onChange (event); onCrear (event, submit);
 // onVerDetalle (id): el padre abre el diálogo de detalle.
-function UsuariosPanel({ usuarios, etiquetasRol, mostrarForm, form, errores, errorCrear, onAbrirForm, onCerrarForm, onChange, onCrear, onVerDetalle }) {
+function UsuariosPanel({ usuarios, etiquetasRol, mostrarForm, form, errores, onAbrirForm, onCerrarForm, onChange, onCrear, onVerDetalle }) {
   return (
     <div role="tabpanel" className="mt-8 space-y-4">
       {mostrarForm ? (
@@ -15,7 +14,6 @@ function UsuariosPanel({ usuarios, etiquetasRol, mostrarForm, form, errores, err
           noValidate
         >
           <h2 className="font-display text-headline-sm text-primary">Nueva cuenta</h2>
-          {errorCrear !== null && <Alert title="No pudimos crear la cuenta" messages={[errorCrear]} />}
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField label="Nombre" name="nombre" value={form.nombre} onChange={onChange} error={errores.nombre} />
             <FormField label="Apellido" name="apellido" value={form.apellido} onChange={onChange} error={errores.apellido} />
