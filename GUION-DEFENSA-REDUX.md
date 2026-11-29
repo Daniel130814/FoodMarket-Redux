@@ -59,7 +59,7 @@ Cada slice tiene `loading` y `error` globales y los nombres del dominio (no `ite
 - **¿Por qué `errorEscritura` aparte de `error`?** Varias vistas ocultan la lista cuando `error` no es `null`; un borrado fallido no debe hacerla desaparecer.
 - **¿Por qué quedan `.then` después de `dispatch`?** En la cesta, `App` lee `resultado.error` para mostrar el aviso o el error, y "Volver a pedir" lo necesita para agregar los platos de a uno. Además hay 3 anteriores: el Toast de "pedidos por atender" del `Header` (necesita recordar la cantidad anterior sin `useRef`) y los del borrado de reseñas (`Admin` y `DetallePlato`). No encontramos equivalente en el material de la profesora y lo consultamos.
 - **¿Por qué `authSlice` separado de usuarios?** La sesión (quién está logueado, token, rol) no es la entidad usuarios del panel Admin.
-- **¿Cómo se verificó?** Contra el backend real y con Redux DevTools: `@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` (o `/rejected`). **La cesta, por ahora, solo se probó contra un backend simulado: falta repetirlo con el real y con DevTools.**
+- **¿Cómo se verificó?** Contra el backend real y con Redux DevTools: `@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` (o `/rejected`). **La cesta se probó contra el backend real el 29/11; falta mirarla en Redux DevTools.**
 
 ## 6. Preguntas para la profesora (consulta del lunes)
 
