@@ -1,6 +1,7 @@
 // Sesión (JWT) en Redux: quién está logueado, su token y su rol. No se guarda en ningún storage.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
+import { updateMiUsuario } from "./usuariosSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -90,6 +91,10 @@ const authSlice = createSlice({
       .addCase(register.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
+      })
+      // El usuario editó su perfil: la sesión (Header) toma los datos nuevos. Se conservan userId y role.
+      .addCase(updateMiUsuario.fulfilled, (state, action) => {
+        state.user = { ...state.user, ...action.payload };
       });
   },
 });

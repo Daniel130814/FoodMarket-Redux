@@ -1,5 +1,5 @@
-// Perfil (/perfil, cualquier rol con sesión): datos de la cuenta (GET y PUT /users/me), cambio de contraseña (PUT /users/me/password)
-// y, para el CHEF, su presentación pública (Redux).
+// Perfil (/perfil, cualquier rol con sesión): datos de la cuenta, cambio de contraseña y, para el CHEF, su presentación
+// pública (todo desde Redux).
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import ContenidoAsync from '../components/comunes/ContenidoAsync'
@@ -12,25 +12,20 @@ import {
   updateChefProfile,
   updateFotoChef,
 } from '../components/Redux/chefProfilesSlice'
+import { fetchMiUsuario, updateMiUsuario, updatePassword } from '../components/Redux/usuariosSlice'
 
-const API_URL = import.meta.env.VITE_API_URL
+// Texto fijo para el error al guardar los datos o la contraseña (el mensaje de Axios termina en el código HTTP).
+const mensajeCuenta = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para modificar esta cuenta.'
+  }
+  return 'No pudimos guardar los cambios.'
+}
 
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
+const FORM_VACIO = { nombre: '', apellido: '', email: '' }
 
 const aFormulario = (usuario) => ({
   nombre: usuario.nombre,
@@ -111,12 +106,16 @@ const validarChef = (datos) => ({
 function Perfil({ onSesionVencida, onAviso }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
-  const [usuario, setUsuario] = useState(null)
+  // La cuenta propia viene del store.
+  const {
+    miUsuario,
+    loading: cargandoUsuario,
+    error: errorUsuario,
+  } = useSelector((state) => state.usuarios)
 
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
-
-  const [form, setForm] = useState({ nombre: '', apellido: '', email: '' })
+  // Lo que se escribió en los datos de la cuenta, o null si no se tocó nada: se muestra lo guardado.
+  const [edicion, setForm] = useState(null)
+  const form = edicion ?? (miUsuario === null ? FORM_VACIO : aFormulario(miUsuario))
   const [errores, setErrores] = useState({})
 
   // Guardado en curso (evita el doble envío) y error del backend.
@@ -159,34 +158,23 @@ function Perfil({ onSesionVencida, onAviso }) {
     }
   }, [dispatch, rol])
 
-  // Un 401 al guardar la presentación (token vencido) cierra la sesión.
+  // Al abrir: la cuenta propia.
   useEffect(() => {
-    if (errorEscrituraChef !== null && errorEscrituraChef.includes('401')) {
+    dispatch(fetchMiUsuario({ token }))
+  }, [dispatch, token])
+
+  // Error de la última escritura de la cuenta (datos o contraseña): el efecto de abajo lo mira para el 401.
+  const errorCuenta = useSelector((state) => state.usuarios.errorEscritura)
+
+  // Un 401 al pedir la cuenta o al guardar algo (token vencido) cierra la sesión.
+  useEffect(() => {
+    const errores401 = [errorUsuario, errorCuenta, errorEscrituraChef]
+    if (errores401.some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
       onSesionVencida()
     }
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [errorEscrituraChef])
-
-  // Al abrir: GET /users/me, que llena el usuario y el formulario.
-  useEffect(() => {
-    fetch(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(leerRespuesta)
-      .then((data) => {
-        setUsuario(data)
-        setForm(aFormulario(data))
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setError(mensajeDe(fallo))
-      })
-      .finally(() => setCargando(false))
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
+  }, [errorUsuario, errorCuenta, errorEscrituraChef])
 
   // Handler de los inputs de datos; al corregir un campo limpia su error.
   const handleChange = (event) => {
@@ -197,7 +185,7 @@ function Perfil({ onSesionVencida, onAviso }) {
     }
   }
 
-  // Guarda los datos (PUT /users/me) y actualiza el estado local sin volver a pedirlos.
+  // Guarda los datos de la cuenta: el slice actualiza el usuario (y el nombre del Header) sin volver a pedirlo.
   const handleSubmit = (event) => {
     event.preventDefault()
 
@@ -209,38 +197,31 @@ function Perfil({ onSesionVencida, onAviso }) {
 
     setGuardando(true)
     setErrorGuardar(null)
-    fetch(`${API_URL}/users/me`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({
-        nombre: form.nombre.trim(),
-        apellido: form.apellido.trim(),
-        email: form.email.trim(),
-      }),
-    })
-      .then(leerRespuesta)
-      .then((guardado) => {
-        setUsuario(guardado)
-        setForm(aFormulario(guardado))
-        // TODO(redux): el nombre del Header no se actualiza hasta volver a ingresar; lo resolverá usuariosSlice (15.7).
+    const datos = {
+      nombre: form.nombre.trim(),
+      apellido: form.apellido.trim(),
+      email: form.email.trim(),
+    }
+    // .then para avisar que se guardó o poner el error junto al campo.
+    dispatch(updateMiUsuario({ datos, token })).then((resultado) => {
+      setGuardando(false)
+      if (resultado.error === undefined) {
+        setForm(null)
         onAviso('Guardaste los cambios de tu perfil')
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // Un 400 ya validados los campos solo puede ser el correo repetido: va junto a ese campo; el resto, en una alerta.
-        if (fallo.status === 400) {
-          setErrores({ email: fallo.message })
-          return
-        }
-        setErrorGuardar(mensajeDe(fallo))
-      })
-      .finally(() => setGuardando(false))
+        return
+      }
+      const mensaje = resultado.error.message
+      // Con 401 el efecto de arriba cierra la sesión.
+      if (mensaje.includes('401')) {
+        return
+      }
+      // Un 400 ya validados los campos solo puede ser el correo repetido: va junto a ese campo; el resto, en una alerta.
+      if (mensaje.includes('400')) {
+        setErrores({ email: 'Ese correo ya lo usa otra cuenta.' })
+        return
+      }
+      setErrorGuardar(mensajeCuenta(mensaje))
+    })
   }
 
   // Handler de los campos de la presentación del chef; al corregir un campo limpia su error.
@@ -329,7 +310,7 @@ function Perfil({ onSesionVencida, onAviso }) {
     }
   }
 
-  // Cambia la contraseña (PUT /users/me/password). No devuelve datos: se vacían los campos y el token sigue valiendo.
+  // Cambia la contraseña. La API no devuelve datos: se vacían los campos y el token sigue valiendo.
   const handlePasswordSubmit = (event) => {
     event.preventDefault()
 
@@ -341,33 +322,27 @@ function Perfil({ onSesionVencida, onAviso }) {
 
     setGuardandoPassword(true)
     setErrorPassword(null)
-    fetch(`${API_URL}/users/me/password`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ actual: formPassword.actual, nueva: formPassword.nueva }),
-    })
-      .then(leerRespuesta)
-      .then(() => {
+    // .then para avisar que cambió o poner el error junto al campo.
+    dispatch(updatePassword({ actual: formPassword.actual, nueva: formPassword.nueva, token })).then((resultado) => {
+      setGuardandoPassword(false)
+      if (resultado.error === undefined) {
         setFormPassword(PASSWORD_VACIA)
         setErroresPassword({})
         onAviso('Cambiaste tu contraseña')
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // Un 400 con la nueva ya validada suele ser la contraseña actual incorrecta: va junto a ese campo; el resto, en una alerta.
-        if (fallo.status === 400) {
-          setErroresPassword({ actual: fallo.message })
-          return
-        }
-        setErrorPassword(mensajeDe(fallo))
-      })
-      .finally(() => setGuardandoPassword(false))
+        return
+      }
+      const mensaje = resultado.error.message
+      // Con 401 el efecto de arriba cierra la sesión.
+      if (mensaje.includes('401')) {
+        return
+      }
+      // Un 400 con la nueva ya validada suele ser la contraseña actual incorrecta: va junto a ese campo; el resto, en una alerta.
+      if (mensaje.includes('400')) {
+        setErroresPassword({ actual: 'La contraseña actual es incorrecta.' })
+        return
+      }
+      setErrorPassword(mensajeCuenta(mensaje))
+    })
   }
 
   return (
@@ -379,15 +354,15 @@ function Perfil({ onSesionVencida, onAviso }) {
 
       {/* Al CHEF también se le espera su presentación: sin ella el formulario creería que todavía no la creó */}
       <ContenidoAsync
-        cargando={cargando || (rol === 'CHEF' && cargandoPerfiles)}
-        error={error ?? (rol === 'CHEF' ? errorPerfiles : null)}
+        cargando={cargandoUsuario || (rol === 'CHEF' && cargandoPerfiles)}
+        error={errorUsuario ?? (rol === 'CHEF' ? errorPerfiles : null)}
         vacio={false}
         mensajeCarga="Cargando tu perfil..."
       >
-        {usuario !== null && (
+        {miUsuario !== null && (
           <>
             <DatosCuentaForm
-              usuario={usuario}
+              usuario={miUsuario}
               datos={form}
               errores={errores}
               error={errorGuardar}
@@ -396,7 +371,7 @@ function Perfil({ onSesionVencida, onAviso }) {
               onSubmit={handleSubmit}
             />
 
-            {usuario.role === 'CHEF' && (
+            {miUsuario.role === 'CHEF' && (
               <ChefProfileForm
                 datos={formChef}
                 errores={erroresChef}
