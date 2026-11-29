@@ -624,7 +624,7 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - **Carrito y orden de compra: evaluados, no migrados** (la cesta vive en `App.jsx` con `useState`; migrarla toca `App`, 8 vistas y el `Header`, y "Volver a pedir" no tiene equivalente en el material de la profesora). Se decide con ella.
   - **Sin probar:** Redux DevTools (lo confirma Daniel en su Chrome), el globito del `Header` con pedidos pendientes, el borrado de reseñas tras el cambio de nombres, el 403 de categorías con otro rol y el backend caído en una escritura.
 - [ ] **23 Cesta en Redux (29/11)**, en la rama `carrito-redux`; excepción aprobada por Daniel a "nada nuevo después del 27/11". Un commit por sub-paso:
-  - [ ] 23.1 `carritoSlice` con los cinco thunks y `carritoVaciado`, registrado en `store.js` como `carrito` (todavía sin usar).
+  - [x] 23.1 `carritoSlice` con los cinco thunks y `carritoVaciado`, registrado en `store.js` como `carrito` (todavía sin usar).
   - [ ] 23.2 `App`, `Header`, `Carrito` y `Checkout` pasan al store, en un solo commit (separado, la cesta quedaría en dos lugares).
   - [ ] 23.3 Limpieza, pruebas y documentación (`README`, `GUION-DEFENSA-REDUX.md` y este archivo).
 

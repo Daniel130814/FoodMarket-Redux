@@ -6,6 +6,7 @@ import categoriasReducer from "./categoriasSlice";
 import ingredientesReducer from "./ingredientesSlice";
 import resenasReducer from "./resenasSlice";
 import subpedidosReducer from "./subpedidosSlice";
+import carritoReducer from "./carritoSlice";
 
 export const store = configureStore({
   reducer: {
@@ -15,5 +16,6 @@ export const store = configureStore({
     ingredientes: ingredientesReducer,
     resenas: resenasReducer,
     subpedidos: subpedidosReducer,
+    carrito: carritoReducer,
   },
 });
