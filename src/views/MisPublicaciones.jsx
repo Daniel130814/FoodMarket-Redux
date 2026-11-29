@@ -1,39 +1,56 @@
 // Mis publicaciones (/mis-publicaciones, solo CHEF): sus platos en cualquier estado, con stock, pausa, descuento y eliminar.
 import { useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import FilterChips from '../components/platos/FilterChips'
 import PublicationRow from '../components/chef/PublicationRow'
 import Dialog from '../components/comunes/Dialog'
 import ContenidoAsync from '../components/comunes/ContenidoAsync'
+import Alert from '../components/comunes/Alert'
+import {
+  deleteDescuento,
+  deletePlato,
+  fetchMisPlatos,
+  updateDescuento,
+  updateEstadoPlato,
+  updateStockPlato,
+} from '../components/Redux/platosSlice'
 
-const API_URL = import.meta.env.VITE_API_URL
+// El backend responde 400 por motivos distintos según el cambio.
+const TEXTOS_400 = {
+  stock: 'El stock tiene que ser 0 o más.',
+  estado: 'Para publicar un plato tiene que tener al menos una imagen.',
+  descuento: 'El descuento tiene que estar entre 0 y 99,99.',
+  eliminar: 'No pudimos eliminar el plato.',
+}
 
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
+// Texto fijo para el error de un cambio (el mensaje de Axios termina en el código HTTP).
+const mensajePublicacion = (error, operacion) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400')) {
+    return TEXTOS_400[operacion]
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos sobre este plato.'
+  }
+  if (error.includes('404')) {
+    return 'El plato ya no existe.'
+  }
+  return 'No pudimos completar la operación.'
+}
 
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
-
-// Props: onSesionVencida (cierra la sesión ante un 401), onAviso (muestra un Toast). El token sale del store.
-function MisPublicaciones({ onSesionVencida, onAviso }) {
+// Props: onSesionVencida (cierra la sesión ante un 401). El token sale del store.
+function MisPublicaciones({ onSesionVencida }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
-  const [platos, setPlatos] = useState([])
 
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
+  // Las publicaciones vienen del store; errorEscritura es el error del último cambio.
+  const dispatch = useDispatch()
+  const { misPlatos: platos, loading: cargando, error, errorEscritura } = useSelector((state) => state.platos)
+  // Último cambio que se despachó: 'stock', 'estado', 'descuento' o 'eliminar'.
+  const [operacion, setOperacion] = useState('stock')
 
   // Filtro activo: 'todas' o un estado del plato.
   const [filtro, setFiltro] = useState('todas')
@@ -46,131 +63,49 @@ function MisPublicaciones({ onSesionVencida, onAviso }) {
   const [descuentoTexto, setDescuentoTexto] = useState('')
   const [errorDescuento, setErrorDescuento] = useState(null)
 
-  // Al abrir: GET /platos/mis-platos (con token, todos los estados).
+  // Al abrir: las publicaciones del chef, en todos los estados.
   useEffect(() => {
-    // Se cancela si salimos de la vista antes de que responda.
-    const controlador = new AbortController()
+    dispatch(fetchMisPlatos({ token }))
+  }, [dispatch, token])
 
-    fetch(`${API_URL}/platos/mis-platos`, { headers: { Authorization: `Bearer ${token}` }, signal: controlador.signal })
-      .then(leerRespuesta)
-      .then((listaPlatos) => setPlatos(listaPlatos ?? []))
-      .catch((fallo) => {
-        if (fallo.name === 'AbortError') {
-          return
-        }
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setError(mensajeDe(fallo))
-      })
-      .finally(() => setCargando(false))
-
-    return () => controlador.abort()
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
+  // Un 401 al pedir o cambiar publicaciones (token vencido) cierra la sesión.
+  useEffect(() => {
+    if ([error, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
-
-  // Guarda un cambio con PATCH /platos/{id}/stock o /estado (ruta). El backend responde con el plato actualizado: la fila
-  // se reemplaza con él, sin volver a pedir la lista. mensaje(plato) arma el texto del Toast.
-  const guardarCambio = (ruta, platoId, cuerpo, mensaje) => {
-    fetch(`${API_URL}/platos/${platoId}/${ruta}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify(cuerpo),
-    })
-      .then(leerRespuesta)
-      .then((guardado) => {
-        setPlatos((actuales) => actuales.map((p) => (p.id === guardado.id ? guardado : p)))
-        onAviso(mensaje(guardado))
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
-  }
+  }, [error, errorEscritura])
 
   // Ajusta el stock: el backend pasa PUBLICADO a AGOTADO con stock 0 y de AGOTADO a PUBLICADO si hay stock.
   const ajustarStock = (platoId, stock) => {
-    guardarCambio('stock', platoId, { stockDisponible: stock }, (guardado) => `Stock de ${guardado.nombre}: ${guardado.stockDisponible}`)
+    setOperacion('stock')
+    dispatch(updateStockPlato({ id: platoId, stockDisponible: stock, token }))
   }
 
   // Pausa un plato o reactiva uno pausado (mandando PUBLICADO; el backend responde 400 si no tiene imagen).
   const pausarOReactivar = (platoId) => {
     const plato = platos.find((p) => p.id === platoId)
+    const estado = plato.estado === 'PAUSADO' ? 'PUBLICADO' : 'PAUSADO'
 
-    if (plato.estado !== 'PAUSADO') {
-      guardarCambio('estado', platoId, { estado: 'PAUSADO' }, (guardado) => `${guardado.nombre} quedó pausado`)
+    setOperacion('estado')
+    dispatch(updateEstadoPlato({ id: platoId, estado, token }))
+  }
+
+  // Aplica (0,01 a 99,99) o quita (con 0) el descuento de un plato.
+  const aplicarDescuento = (platoId, porcentaje) => {
+    setOperacion('descuento')
+    if (porcentaje === 0) {
+      dispatch(deleteDescuento({ id: platoId, token }))
       return
     }
-    guardarCambio('estado', platoId, { estado: 'PUBLICADO' }, (guardado) => `${guardado.nombre} se reactivó`)
+    dispatch(updateDescuento({ id: platoId, porcentaje, token }))
   }
 
-  // Aplica (PATCH, 0,01 a 99,99) o quita (DELETE, con 0) el descuento de un plato.
-  const aplicarDescuento = (platoId, porcentaje) => {
-    const plato = platos.find((p) => p.id === platoId)
-    const quitar = porcentaje === 0
-
-    fetch(`${API_URL}/platos/${platoId}/descuento`, {
-      method: quitar ? 'DELETE' : 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: quitar ? undefined : JSON.stringify({ porcentaje }),
-    })
-      .then(leerRespuesta)
-      .then((guardado) => {
-        setPlatos((actuales) => actuales.map((p) => (p.id === guardado.id ? guardado : p)))
-        onAviso(quitar ? `Quitaste el descuento de ${plato.nombre}` : `${plato.nombre} ahora tiene ${porcentaje} % de descuento`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
-  }
-
-  // Elimina un plato (DELETE). Si tiene historial el backend lo deja PAUSADO (y lo dice en el "message"): ahí sigue en la lista.
+  // Elimina un plato. Si tiene historial el backend lo deja PAUSADO: ahí sigue en la lista.
   const eliminarPlato = (platoId) => {
-    fetch(`${API_URL}/platos/${platoId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }, // ruta privada
-    })
-      // Sin leerRespuesta: acá hace falta el "message" (el DELETE responde data: null) para saber si se borró o se pausó.
-      .then((response) =>
-        response.json().then((cuerpo) => {
-          if (!response.ok) {
-            const fallo = new Error(cuerpo.message)
-            fallo.status = response.status
-            throw fallo
-          }
-          return cuerpo.message
-        })
-      )
-      .then((mensaje) => {
-        if (mensaje.startsWith('Plato pausado')) {
-          setPlatos((actuales) => actuales.map((p) => (p.id === platoId ? { ...p, estado: 'PAUSADO' } : p)))
-        } else {
-          setPlatos((actuales) => actuales.filter((p) => p.id !== platoId))
-        }
-        onAviso(mensaje)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
+    setOperacion('eliminar')
+    dispatch(deletePlato({ id: platoId, token }))
   }
 
   const contar = (estado) => platos.filter((plato) => plato.estado === estado).length
@@ -223,6 +158,12 @@ function MisPublicaciones({ onSesionVencida, onAviso }) {
           <span className="material-symbols-outlined">add</span>Publicar un plato
         </Link>
       </div>
+
+      {errorEscritura !== null && (
+        <div className="mt-6">
+          <Alert title="No pudimos cambiar la publicación" messages={[mensajePublicacion(errorEscritura, operacion)]} />
+        </div>
+      )}
 
       <div className="mt-10">
         <FilterChips options={opciones} activeId={filtro} onChange={setFiltro} label="Filtrar publicaciones por estado" />

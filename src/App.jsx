@@ -276,7 +276,7 @@ function App() {
               path="/mis-publicaciones"
               element={protegida(
                 ['CHEF'],
-                <MisPublicaciones onSesionVencida={sesionVencida} onAviso={avisar} />
+                <MisPublicaciones onSesionVencida={sesionVencida} />
               )}
             />
             <Route

@@ -1,6 +1,8 @@
-// Platos en Redux: la lista (GET /platos con filtros), el plato del detalle (GET /platos/{id}) y el recomendado de la portada.
+// Platos en Redux: la lista pública (con filtros), el plato del detalle, el recomendado de la portada y, para el CHEF,
+// sus publicaciones (misPlatos) con sus cambios.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
+import { login, logout, register } from "./authSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -37,14 +39,110 @@ export const fetchPlatoRecomendado = createAsyncThunk(
   },
 );
 
+// De acá para abajo, rutas privadas del CHEF: el token viaja en el argumento.
+export const fetchMisPlatos = createAsyncThunk(
+  "platos/fetchMisPlatos",
+  async ({ token }) => {
+    const { data: cuerpo } = await axios.get(`${API_URL}/platos/mis-platos`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return cuerpo.data ?? []; // sin platos llega null
+  },
+);
+
+export const updateStockPlato = createAsyncThunk(
+  "platos/updateStockPlato",
+  async ({ id, stockDisponible, token }) => {
+    const { data: cuerpo } = await axios.patch(
+      `${API_URL}/platos/${id}/stock`,
+      { stockDisponible },
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data; // el plato actualizado
+  },
+);
+
+export const updateEstadoPlato = createAsyncThunk(
+  "platos/updateEstadoPlato",
+  async ({ id, estado, token }) => {
+    const { data: cuerpo } = await axios.patch(
+      `${API_URL}/platos/${id}/estado`,
+      { estado },
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data;
+  },
+);
+
+export const updateDescuento = createAsyncThunk(
+  "platos/updateDescuento",
+  async ({ id, porcentaje, token }) => {
+    const { data: cuerpo } = await axios.patch(
+      `${API_URL}/platos/${id}/descuento`,
+      { porcentaje },
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data;
+  },
+);
+
+export const deleteDescuento = createAsyncThunk(
+  "platos/deleteDescuento",
+  async ({ id, token }) => {
+    const { data: cuerpo } = await axios.delete(
+      `${API_URL}/platos/${id}/descuento`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data;
+  },
+);
+
+// El backend borra el plato o, si tiene historial, lo pausa: solo el "message" dice cuál de las dos pasó.
+export const deletePlato = createAsyncThunk(
+  "platos/deletePlato",
+  async ({ id, token }) => {
+    const { data: cuerpo } = await axios.delete(`${API_URL}/platos/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return { id, pausado: cuerpo.message.startsWith("Plato pausado") };
+  },
+);
+
+// Reemplaza en misPlatos el plato que devolvió el backend (sirve para los cuatro cambios).
+const reemplazarMiPlato = (state, action) => {
+  const index = state.misPlatos.findIndex(
+    (plato) => plato.id === action.payload.id,
+  );
+  if (index !== -1) {
+    state.misPlatos[index] = action.payload;
+  }
+};
+
+// Una escritura no toca loading: solo limpia o guarda errorEscritura.
+const limpiarErrorEscritura = (state) => {
+  state.errorEscritura = null;
+};
+const guardarErrorEscritura = (state, action) => {
+  state.errorEscritura = action.error.message;
+};
+
+// Lo que es del chef se vacía al cerrar sesión y otra vez al ingresar (un pedido tardío pudo dejar un 401 viejo).
+const vaciarLoDelChef = (state) => {
+  state.misPlatos = [];
+  state.error = null;
+  state.errorEscritura = null;
+};
+
 const platosSlice = createSlice({
   name: "platos",
   initialState: {
     platos: [],
     platoActual: null,
     recomendado: null,
+    misPlatos: [], // las publicaciones del chef, en cualquier estado
     loading: false,
     error: null,
+    errorEscritura: null,
   },
   reducers: {},
   extraReducers: (builder) => {
@@ -81,7 +179,48 @@ const platosSlice = createSlice({
       // Si falla, la portada cae al primer plato publicado.
       .addCase(fetchPlatoRecomendado.rejected, (state) => {
         state.recomendado = null;
-      });
+      })
+      .addCase(fetchMisPlatos.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.errorEscritura = null;
+      })
+      .addCase(fetchMisPlatos.fulfilled, (state, action) => {
+        state.loading = false;
+        state.misPlatos = action.payload;
+      })
+      .addCase(fetchMisPlatos.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.error.message;
+      })
+      .addCase(updateStockPlato.pending, limpiarErrorEscritura)
+      .addCase(updateStockPlato.fulfilled, reemplazarMiPlato)
+      .addCase(updateStockPlato.rejected, guardarErrorEscritura)
+      .addCase(updateEstadoPlato.pending, limpiarErrorEscritura)
+      .addCase(updateEstadoPlato.fulfilled, reemplazarMiPlato)
+      .addCase(updateEstadoPlato.rejected, guardarErrorEscritura)
+      .addCase(updateDescuento.pending, limpiarErrorEscritura)
+      .addCase(updateDescuento.fulfilled, reemplazarMiPlato)
+      .addCase(updateDescuento.rejected, guardarErrorEscritura)
+      .addCase(deleteDescuento.pending, limpiarErrorEscritura)
+      .addCase(deleteDescuento.fulfilled, reemplazarMiPlato)
+      .addCase(deleteDescuento.rejected, guardarErrorEscritura)
+      .addCase(deletePlato.pending, limpiarErrorEscritura)
+      .addCase(deletePlato.fulfilled, (state, action) => {
+        const { id, pausado } = action.payload;
+        if (!pausado) {
+          state.misPlatos = state.misPlatos.filter((plato) => plato.id !== id);
+          return;
+        }
+        const index = state.misPlatos.findIndex((plato) => plato.id === id);
+        if (index !== -1) {
+          state.misPlatos[index].estado = "PAUSADO";
+        }
+      })
+      .addCase(deletePlato.rejected, guardarErrorEscritura)
+      .addCase(logout, vaciarLoDelChef)
+      .addCase(login.fulfilled, vaciarLoDelChef)
+      .addCase(register.fulfilled, vaciarLoDelChef);
   },
 });
 
