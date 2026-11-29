@@ -44,13 +44,15 @@ const FORM_VACIO = {
 // Campos obligatorios para la API; los demás son opcionales.
 const CAMPOS_OBLIGATORIOS = ['calle', 'numero', 'ciudad', 'provincia', 'codigoPostal']
 
-// Props: carrito, cartCount (unidades), onSesionVencida (401), onPedidoCreado (App vacía su copia de la cesta), onAviso (Toast).
-// El token sale del store.
-function Checkout({ carrito, cartCount, onSesionVencida, onPedidoCreado, onAviso }) {
+// Props: onSesionVencida (401), onPedidoCreado (App vacía la cesta del store), onAviso (Toast).
+// El token y la cesta salen del store.
+function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
   const navigate = useNavigate()
+  const { carrito, loading: cargandoCarrito } = useSelector((state) => state.carrito)
   const { items, totalEstimado } = carrito
+  const unidades = items.reduce((suma, item) => suma + item.cantidad, 0)
 
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
@@ -92,7 +94,7 @@ function Checkout({ carrito, cartCount, onSesionVencida, onPedidoCreado, onAviso
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  if (cargando) {
+  if (cargando || cargandoCarrito) {
     return <LoadingState message="Cargando tus domicilios..." />
   }
   if (error !== null) {
@@ -281,7 +283,7 @@ function Checkout({ carrito, cartCount, onSesionVencida, onPedidoCreado, onAviso
         </div>
         <div className="lg:col-span-4">
           <OrderSummary
-            units={cartCount}
+            units={unidades}
             subtotal={totalEstimado}
             onConfirm={confirmar}
             buttonLabel="Confirmar y pagar"

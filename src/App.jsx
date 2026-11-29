@@ -1,4 +1,4 @@
-// Raíz de la app: define las rutas y tiene el estado compartido (cesta y aviso); la sesión vive en Redux. Se monta en main.jsx.
+// Raíz de la app: define las rutas, los handlers de la cesta y el aviso (Toast); la sesión y la cesta viven en Redux.
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom'
@@ -23,44 +23,37 @@ import PedidosRecibidos from './views/PedidosRecibidos'
 import Perfil from './views/Perfil'
 import NoEncontrado from './views/NoEncontrado'
 import { logout } from './components/Redux/authSlice'
+import {
+  addItemCarrito,
+  carritoVaciado,
+  clearCarrito,
+  deleteItemCarrito,
+  fetchCarrito,
+  updateItemCarrito,
+} from './components/Redux/carritoSlice'
 
-// URL base del backend (viene de .env).
-const API_URL = import.meta.env.VITE_API_URL
-
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
-
-// Arma un carrito nuevo recalculando subtotales y total (al quitar o vaciar el backend no devuelve la cesta).
-const calcularCarrito = (id, items) => {
-  const itemsCalculados = items.map((item) => ({
-    ...item,
-    subtotalEstimado: Math.round(item.precioUnitarioActual * item.cantidad * 100) / 100,
-  }))
-  const totalEstimado = itemsCalculados.reduce((acumulado, item) => acumulado + item.subtotalEstimado, 0)
-  return { id, items: itemsCalculados, totalEstimado: Math.round(totalEstimado * 100) / 100 }
+// Los thunks solo guardan "Request failed with status code 400": se traduce por el código.
+const mensajeCarrito = (mensaje) => {
+  if (mensaje === 'Network Error') {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  // El backend responde 400 tanto sin stock como con un plato no publicado.
+  if (mensaje.includes('400')) {
+    return 'No hay stock suficiente o el plato ya no está disponible.'
+  }
+  if (mensaje.includes('403')) {
+    return 'No tenés permisos para modificar esta cesta.'
+  }
+  if (mensaje.includes('404')) {
+    return 'Ese plato ya no está en la cesta o dejó de existir.'
+  }
+  return 'No pudimos actualizar tu cesta. Intentá de nuevo.'
 }
 
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const dispatch = useDispatch()
-
-  // Cesta (CarritoResponse). Ojo: el id de cada ítem no es el del plato; la API lo usa para editarlo o quitarlo.
-  const [carrito, setCarrito] = useState({ id: 1, items: [], totalEstimado: 0 })
 
   // Sesión del store: user es null sin sesión, o { userId, role, nombre, ... }.
   const { token, user } = useSelector((state) => state.auth)
@@ -73,40 +66,30 @@ function App() {
 
   // Cierra la sesión por un 401 (token vencido); RutaProtegida manda a /ingreso al ver la sesión vacía.
   const sesionVencida = () => {
-    dispatch(logout())
-    setCarrito((actual) => calcularCarrito(actual.id, []))
-    // Con setAviso directo (no avisar): el efecto de la cesta la llama y no debe tener funciones nuevas en sus dependencias.
+    dispatch(logout()) // carritoSlice escucha el logout y vacía la cesta
     setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
   }
 
-  // .catch de las escrituras: un 401 cierra la sesión; cualquier otro error va al Toast.
-  const manejarFallo = (fallo) => {
-    if (fallo.status === 401) {
+  // Resultado de una escritura de la cesta: ante un error avisa; si salió bien muestra textoExito (opcional).
+  const revisarEscritura = (resultado, textoExito) => {
+    if (resultado.error === undefined) {
+      if (textoExito !== undefined) {
+        avisar(textoExito)
+      }
+      return
+    }
+    if (resultado.error.message.includes('401')) {
       sesionVencida()
       return
     }
-    avisar(mensajeDe(fallo), 'error')
+    avisar(mensajeCarrito(resultado.error.message), 'error')
   }
-
-  // POST /carrito/items: si el plato ya estaba, el backend suma la cantidad y valida el stock. Devuelve la cesta.
-  const pedirAgregar = (platoId, cantidad) =>
-    fetch(`${API_URL}/carrito/items`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ platoId, cantidad }),
-    }).then(leerRespuesta)
 
   // Agrega un plato a la cesta.
   const agregar = (plato, cantidad) => {
-    pedirAgregar(plato.id, cantidad)
-      .then((carritoServidor) => {
-        setCarrito(carritoServidor)
-        avisar(`Agregaste ${plato.nombre} a tu carrito`)
-      })
-      .catch(manejarFallo)
+    dispatch(addItemCarrito({ platoId: plato.id, cantidad, token })).then((resultado) =>
+      revisarEscritura(resultado, `Agregaste ${plato.nombre} a tu carrito`),
+    )
   }
 
   // Vuelve a pedir un pedido anterior: agrega sus platos de a uno (cada respuesta trae la cesta completa, así que van en
@@ -115,18 +98,19 @@ function App() {
     detalles
       .reduce(
         (cadena, detalle) =>
-          cadena.then((resultado) =>
-            pedirAgregar(detalle.platoId, detalle.cantidad)
-              .then((carritoServidor) => {
-                setCarrito(carritoServidor)
-                return { ...resultado, agregados: resultado.agregados + 1 }
-              })
-              .catch((fallo) => {
-                if (fallo.status === 401) {
-                  throw fallo
+          cadena.then((resumen) =>
+            dispatch(addItemCarrito({ platoId: detalle.platoId, cantidad: detalle.cantidad, token })).then(
+              (resultado) => {
+                if (resultado.error === undefined) {
+                  return { ...resumen, agregados: resumen.agregados + 1 }
                 }
-                return { ...resultado, noDisponibles: [...resultado.noDisponibles, detalle.platoNombre] }
-              }),
+                // Con la sesión vencida se corta la fila.
+                if (resultado.error.message.includes('401')) {
+                  throw resultado.error
+                }
+                return { ...resumen, noDisponibles: [...resumen.noDisponibles, detalle.platoNombre] }
+              },
+            ),
           ),
         Promise.resolve({ agregados: 0, noDisponibles: [] }),
       )
@@ -143,7 +127,7 @@ function App() {
           navigate('/cesta')
         }
       })
-      .catch(manejarFallo)
+      .catch(sesionVencida)
   }
 
   // Cambia la cantidad de un ítem por su id (PUT): la reemplaza, no suma.
@@ -151,87 +135,49 @@ function App() {
     if (cantidad < 1) {
       return
     }
-
-    fetch(`${API_URL}/carrito/items/${itemId}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ cantidad }),
-    })
-      .then(leerRespuesta)
-      .then((carritoServidor) => setCarrito(carritoServidor))
-      .catch(manejarFallo)
+    dispatch(updateItemCarrito({ itemId, cantidad, token })).then((resultado) => revisarEscritura(resultado))
   }
 
-  // Quita un ítem (DELETE). Responde data: null, así que lo sacamos del estado y recalculamos el total.
+  // Quita un ítem de la cesta.
   const quitar = (itemId) => {
-    fetch(`${API_URL}/carrito/items/${itemId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }, // ruta privada
-    })
-      .then(leerRespuesta)
-      .then(() =>
-        setCarrito((actual) => calcularCarrito(actual.id, actual.items.filter((item) => item.id !== itemId)))
-      )
-      .catch(manejarFallo)
+    dispatch(deleteItemCarrito({ itemId, token })).then((resultado) => revisarEscritura(resultado))
   }
 
-  // Vacía la cesta en el servidor (DELETE /carrito) y después la copia local.
+  // Vacía la cesta.
   const vaciar = () => {
-    fetch(`${API_URL}/carrito`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }, // ruta privada
-    })
-      .then(leerRespuesta)
-      .then(() => {
-        setCarrito((actual) => calcularCarrito(actual.id, []))
-        avisar('Vaciaste tu cesta')
-      })
-      .catch(manejarFallo)
+    dispatch(clearCarrito({ token })).then((resultado) => revisarEscritura(resultado, 'Vaciaste tu cesta'))
   }
 
-  // Checkout ya creó el pedido y el backend vació la cesta: vaciamos la copia local.
+  // Checkout ya creó el pedido y el backend vació la cesta: se limpia la copia del store.
   const pedidoCreado = () => {
-    setCarrito((actual) => calcularCarrito(actual.id, []))
+    dispatch(carritoVaciado())
     avisar('Pedido confirmado')
   }
 
-  // Carga la cesta del servidor cuando se inicia la sesión. Solo el CLIENTE tiene cesta.
+  // Carga la cesta cuando se inicia la sesión. Solo el CLIENTE tiene cesta.
   useEffect(() => {
     if (user === null || user.role !== 'CLIENTE') {
       return
     }
 
-    fetch(`${API_URL}/carrito`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(leerRespuesta)
-      .then((carritoServidor) => setCarrito(carritoServidor))
-      // Sin manejarFallo: es una función nueva en cada render y entraría en las dependencias del efecto.
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          // Lo mismo que sesionVencida, en línea (esa función no puede ir en las dependencias).
-          dispatch(logout())
-          setCarrito((actual) => calcularCarrito(actual.id, []))
-          setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
-          return
-        }
-        avisar(mensajeDe(fallo), 'error')
-      })
+    dispatch(fetchCarrito({ token })).then((resultado) => {
+      if (resultado.error === undefined) {
+        return
+      }
+      if (resultado.error.message.includes('401')) {
+        // Lo mismo que sesionVencida, en línea (esa función no puede ir en las dependencias).
+        dispatch(logout())
+        setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+        return
+      }
+      setAviso({ texto: mensajeCarrito(resultado.error.message), tipo: 'error' })
+    })
   }, [user, token, dispatch])
-
-  // Cierra la sesión y limpia la cesta, para que la próxima persona no herede sus platos.
-  const cerrarSesion = () => {
-    dispatch(logout())
-    setCarrito(calcularCarrito(carrito.id, []))
-    avisar('Cerraste sesión')
-  }
-
-  const cantidadTotal = carrito.items.reduce((acumulado, item) => acumulado + item.cantidad, 0)
 
   // "Salir": cierra la sesión y va al inicio (sin el navigate, RutaProtegida lo mandaría a /ingreso).
   const salir = () => {
-    cerrarSesion()
+    dispatch(logout())
+    avisar('Cerraste sesión')
     navigate('/')
   }
 
@@ -280,7 +226,7 @@ function App() {
     return (
       <>
         <a className="skip-link" href="#contenido">Ir al contenido</a>
-        <Header cartCount={cantidadTotal} onLogout={salir} onAviso={avisar} />
+        <Header onLogout={salir} onAviso={avisar} />
         <main id="contenido" className="mx-auto max-w-shell px-5 py-10 lg:px-12">
           <Routes>
             {/* Públicas */}
@@ -295,8 +241,6 @@ function App() {
               element={protegida(
                 ['CLIENTE'],
                 <Carrito
-                  carrito={carrito}
-                  cartCount={cantidadTotal}
                   onQuantityChange={cambiarCantidad}
                   onRemove={quitar}
                   onClear={vaciar}
@@ -308,8 +252,6 @@ function App() {
               element={protegida(
                 ['CLIENTE'],
                 <Checkout
-                  carrito={carrito}
-                  cartCount={cantidadTotal}
                   onSesionVencida={sesionVencida}
                   onPedidoCreado={pedidoCreado}
                   onAviso={avisar}

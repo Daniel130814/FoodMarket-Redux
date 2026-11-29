@@ -1,19 +1,27 @@
-// Cesta (/cesta, CLIENTE): muestra la cesta que le pasa App y sigue al checkout.
+// Cesta (/cesta, CLIENTE): muestra la cesta del store y sigue al checkout.
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import CartItem from '../components/cesta/CartItem'
 import OrderSummary from '../components/cesta/OrderSummary'
 import EmptyState from '../components/comunes/EmptyState'
+import LoadingState from '../components/comunes/LoadingState'
 import Dialog from '../components/comunes/Dialog'
 
-// Props (de App): carrito, cartCount (unidades), onQuantityChange (itemId, cantidad), onRemove (itemId), onClear (vacía la cesta).
-function Carrito({ carrito, cartCount, onQuantityChange, onRemove, onClear }) {
+// Props (de App): onQuantityChange (itemId, cantidad), onRemove (itemId), onClear (vacía la cesta).
+function Carrito({ onQuantityChange, onRemove, onClear }) {
   const navigate = useNavigate()
 
   // Diálogo de "Vaciar cesta" abierto o cerrado.
   const [confirmandoVaciar, setConfirmandoVaciar] = useState(false)
 
+  const { carrito, loading } = useSelector((state) => state.carrito)
   const { items, totalEstimado } = carrito
+  const unidades = items.reduce((suma, item) => suma + item.cantidad, 0)
+
+  if (loading) {
+    return <LoadingState message="Cargando tu cesta..." />
+  }
 
   if (items.length === 0) {
     return (
@@ -49,7 +57,7 @@ function Carrito({ carrito, cartCount, onQuantityChange, onRemove, onClear }) {
         </div>
         <div className="lg:col-span-4">
           <OrderSummary
-            units={cartCount}
+            units={unidades}
             subtotal={totalEstimado}
             onConfirm={() => navigate('/checkout')}
             buttonLabel="Continuar con la compra"

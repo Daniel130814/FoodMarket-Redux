@@ -28,10 +28,14 @@ const ENLACES_POR_ROL = {
 const contarNuevos = (subPedidos) =>
   subPedidos.filter((subPedido) => subPedido.estado === 'PENDIENTE' || subPedido.estado === 'CONFIRMADO').length
 
-// Props: cartCount (número de la insignia), onLogout (App cierra la sesión), onAviso (Toast). La sesión se lee del store.
-function Header({ cartCount, onLogout, onAviso }) {
+// Props: onLogout (App cierra la sesión), onAviso (Toast). La sesión y la cesta se leen del store.
+function Header({ onLogout, onAviso }) {
   // Usuario logueado (null sin sesión): decide qué se muestra.
   const sesion = useSelector((state) => state.auth.user)
+
+  // Insignia de la cesta: unidades, no cantidad de platos distintos.
+  const { carrito } = useSelector((state) => state.carrito)
+  const cantidadTotal = carrito.items.reduce((suma, item) => suma + item.cantidad, 0)
 
   // Pedidos nuevos del chef: se piden al ingresar y en cada navegación (no hay avisos en tiempo real ni temporizador).
   const dispatch = useDispatch()
@@ -119,9 +123,9 @@ function Header({ cartCount, onLogout, onAviso }) {
             </div>
           )}
 
-          <Link to="/cesta" className="icon-link" aria-label={`Cesta, ${cartCount} platos`}>
+          <Link to="/cesta" className="icon-link" aria-label={`Cesta, ${cantidadTotal} platos`}>
             <span className="material-symbols-outlined">shopping_bag</span>
-            <span className="count" aria-hidden="true">{cartCount}</span>
+            <span className="count" aria-hidden="true">{cantidadTotal}</span>
           </Link>
         </div>
       </div>
