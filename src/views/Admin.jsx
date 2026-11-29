@@ -20,12 +20,15 @@ import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } fr
 const API_URL = import.meta.env.VITE_API_URL
 
 // Texto fijo para el error de una escritura de categorías (el mensaje de Axios termina en el código HTTP).
-const mensajeCategoria = (error) => {
+// operacion ('guardar' o 'eliminar') hace falta porque el 409 significa algo distinto en cada una.
+const mensajeCategoria = (error, operacion) => {
   if (error === null) {
     return null
   }
   if (error.includes('409')) {
-    return 'Ya existe una categoría con ese nombre, o está asignada a un plato.'
+    return operacion === 'eliminar'
+      ? 'La categoría está asignada a un plato.'
+      : 'Ya existe una categoría con ese nombre.'
   }
   if (error.includes('403')) {
     return 'No tenés permisos para modificar categorías.'
@@ -134,6 +137,8 @@ function Admin({ onSesionVencida, onAviso }) {
 
   // Las categorías vienen del store; errorEscritura es el error de la última escritura (crear, editar o eliminar).
   const { categorias, errorEscritura } = useSelector((state) => state.categorias)
+  // Última escritura de categorías que se despachó: 'guardar' (crear o editar) o 'eliminar'.
+  const [operacionCategoria, setOperacionCategoria] = useState('guardar')
 
   // Formulario de categoría nueva: abierto, nombre y error junto al campo.
   const [mostrarFormCategoria, setMostrarFormCategoria] = useState(false)
@@ -353,6 +358,7 @@ function Admin({ onSesionVencida, onAviso }) {
       return
     }
 
+    setOperacionCategoria('guardar')
     dispatch(createCategoria({ description: descripcionNueva.trim(), token }))
     cerrarFormCategoria()
   }
@@ -387,12 +393,14 @@ function Admin({ onSesionVencida, onAviso }) {
       return
     }
 
+    setOperacionCategoria('guardar')
     dispatch(updateCategoria({ id: categoriaEditando.id, description: descripcion, token }))
     cerrarEdicionCategoria()
   }
 
   // Al confirmar: DELETE /categories/{id}: el slice la saca de la lista. El diálogo se cierra enseguida.
   const eliminarCategoria = () => {
+    setOperacionCategoria('eliminar')
     dispatch(deleteCategoria({ id: categoriaAEliminar.id, token }))
     setCategoriaAEliminar(null)
   }
@@ -578,7 +586,7 @@ function Admin({ onSesionVencida, onAviso }) {
             mostrarForm={mostrarFormCategoria}
             descripcion={descripcionNueva}
             errorDescripcion={errorDescripcion}
-            error={mensajeCategoria(errorEscritura)}
+            error={mensajeCategoria(errorEscritura, operacionCategoria)}
             onAbrirForm={() => setMostrarFormCategoria(true)}
             onCerrarForm={cerrarFormCategoria}
             onDescripcionChange={handleDescripcionChange}
