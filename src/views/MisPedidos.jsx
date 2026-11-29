@@ -11,25 +11,7 @@ import ErrorState from '../components/comunes/ErrorState'
 import Alert from '../components/comunes/Alert'
 import { cancelarPedido, fetchPedidos } from '../components/Redux/pedidosSlice'
 import { createPago, fetchPagos } from '../components/Redux/pagosSlice'
-
-const API_URL = import.meta.env.VITE_API_URL
-
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
+import { createResena } from '../components/Redux/resenasSlice'
 
 // Texto fijo para el error al cancelar un pedido (el mensaje de Axios termina en el código HTTP).
 const mensajeCancelacion = (error) => {
@@ -63,6 +45,27 @@ const mensajePago = (error) => {
     return 'Ese medio de pago no está disponible por ahora. Probá con otro.'
   }
   return 'Ocurrió un problema con el pago.'
+}
+
+// Texto fijo para el error al publicar una reseña. El backend usa 400 tanto con lenguaje ofensivo como si el plato
+// todavía no fue entregado.
+const mensajeResena = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400')) {
+    return 'No pudimos publicar tu reseña: revisá que el comentario no tenga lenguaje ofensivo y que el plato ya esté entregado.'
+  }
+  if (error.includes('409')) {
+    return 'Ya habías reseñado este plato.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para reseñar.'
+  }
+  if (error.includes('404')) {
+    return 'El plato ya no existe.'
+  }
+  return 'No pudimos publicar tu reseña.'
 }
 
 // Estado del pedido -> texto para el cliente. CANCELADO no está: se muestra aparte, con su propio badge.
@@ -191,8 +194,8 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
     setPlatoAResenar(detalle)
   }
 
-  // Reseña un plato (POST /resenas/createResena); el comentario es opcional. El diálogo queda abierto hasta saber el
-  // resultado: un 400 (lenguaje no permitido, plato no entregado) se muestra junto al comentario; 409 si ya lo reseñó.
+  // Reseña un plato; el comentario es opcional. El diálogo queda abierto hasta saber el resultado (por eso el .then):
+  // un 400 se muestra junto al comentario; 409 si ya lo reseñó.
   const confirmarResena = () => {
     if (enviandoResena) {
       return
@@ -201,41 +204,38 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
     setEnviandoResena(true)
     setErrorResena(null)
 
-    fetch(`${API_URL}/resenas/createResena`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({
+    dispatch(
+      createResena({
         calificacion: Number(calificacion),
         comentario: comentario.trim() === '' ? undefined : comentario.trim(),
         platoId,
+        token,
       }),
-    })
-      .then(leerRespuesta)
-      .then(() => {
+    ).then((resultado) => {
+      setEnviandoResena(false)
+      if (resultado.error === undefined) {
         setPlatoAResenar(null)
         setPlatosResenados((actuales) => [...actuales, platoId])
         onAviso(`Gracias por tu reseña de ${platoNombre}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 400) {
-          setErrorResena(fallo.message)
-          return
-        }
-        setPlatoAResenar(null)
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        // 409: ya existía la reseña; se marca como reseñado para no ofrecer el botón de nuevo.
-        if (fallo.status === 409) {
-          setPlatosResenados((actuales) => [...actuales, platoId])
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
-      .finally(() => setEnviandoResena(false))
+        return
+      }
+
+      const mensaje = resultado.error.message
+      if (mensaje.includes('400')) {
+        setErrorResena(mensajeResena(mensaje))
+        return
+      }
+      setPlatoAResenar(null)
+      if (mensaje.includes('401')) {
+        onSesionVencida()
+        return
+      }
+      // 409: ya existía la reseña; se marca como reseñado para no ofrecer el botón de nuevo.
+      if (mensaje.includes('409')) {
+        setPlatosResenados((actuales) => [...actuales, platoId])
+      }
+      onAviso(mensajeResena(mensaje), 'error')
+    })
   }
 
   return (

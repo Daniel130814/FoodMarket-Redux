@@ -1,4 +1,4 @@
-// Reseñas en Redux (GET públicos): las de un plato (detalle), las de un chef (perfil del chef) y todas (catálogo, inicio, admin).
+// Reseñas en Redux: GET públicos (las de un plato, las de un chef y todas) y las escrituras (crear y eliminar).
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
 
@@ -29,6 +29,19 @@ export const fetchResenas = createAsyncThunk(
   async () => {
     const { data: cuerpo } = await axios.get(`${API_URL}/resenas`);
     return cuerpo.data ?? [];
+  },
+);
+
+// POST /resenas/createResena (CLIENTE): ruta privada, el token viaja en el argumento. El comentario es opcional.
+export const createResena = createAsyncThunk(
+  "resenas/createResena",
+  async ({ calificacion, comentario, platoId, token }) => {
+    const { data: cuerpo } = await axios.post(
+      `${API_URL}/resenas/createResena`,
+      { calificacion, comentario, platoId },
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    return cuerpo.data; // solo la reseña creada, no la lista
   },
 );
 
@@ -86,7 +99,16 @@ const resenasSlice = createSlice({
         state.loading = false;
         state.error = action.error.message;
       })
-      // El borrado no toca loading ni error de la lista: solo errorEscritura.
+      // Las escrituras no tocan loading ni error de la lista: solo errorEscritura.
+      .addCase(createResena.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(createResena.fulfilled, (state, action) => {
+        state.resenas = [...state.resenas, action.payload];
+      })
+      .addCase(createResena.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
       .addCase(deleteResena.pending, (state) => {
         state.errorEscritura = null;
       })
