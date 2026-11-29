@@ -10,6 +10,7 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import Alert from '../components/comunes/Alert'
 import { cancelarPedido, fetchPedidos } from '../components/Redux/pedidosSlice'
+import { createPago, fetchPagos } from '../components/Redux/pagosSlice'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -30,12 +31,6 @@ const leerRespuesta = (response) =>
     return cuerpo.data
   })
 
-// GET con token; las listas vacías llegan como null.
-const pedirPrivado = (ruta, token) =>
-  fetch(`${API_URL}${ruta}`, { headers: { Authorization: `Bearer ${token}` } })
-    .then(leerRespuesta)
-    .then((data) => data ?? [])
-
 // Texto fijo para el error al cancelar un pedido (el mensaje de Axios termina en el código HTTP).
 const mensajeCancelacion = (error) => {
   if (error.includes('Network')) {
@@ -51,6 +46,23 @@ const mensajeCancelacion = (error) => {
     return 'El pedido ya no existe.'
   }
   return 'No pudimos cancelar el pedido.'
+}
+
+// Texto fijo para el error al registrar un pago. El 503 es de un medio de pago que el backend no tiene disponible.
+const mensajePago = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('400')) {
+    return 'Los pagos de este pedido están bloqueados.'
+  }
+  if (error.includes('409')) {
+    return 'El pedido está cancelado o ya tiene un pago aprobado.'
+  }
+  if (error.includes('503')) {
+    return 'Ese medio de pago no está disponible por ahora. Probá con otro.'
+  }
+  return 'Ocurrió un problema con el pago.'
 }
 
 // Estado del pedido -> texto para el cliente. CANCELADO no está: se muestra aparte, con su propio badge.
@@ -83,10 +95,12 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
   } = useSelector((state) => state.pedidos)
 
   // Un pedido puede tener varios pagos (uno rechazado y un reintento).
-  const [pagos, setPagos] = useState([])
-
-  const [cargandoPagos, setCargandoPagos] = useState(true)
-  const [errorPagos, setErrorPagos] = useState(null)
+  const {
+    pagos,
+    loading: cargandoPagos,
+    error: errorPagos,
+    errorEscritura: errorPago,
+  } = useSelector((state) => state.pagos)
 
   const [pestana, setPestana] = useState('curso')
 
@@ -109,35 +123,21 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
   // Platos ya reseñados: la API no tiene "mis reseñas", así que se anotan los de esta sesión y los que dieron 409.
   const [platosResenados, setPlatosResenados] = useState([])
 
-  // Al abrir: los pedidos del cliente.
+  // Al abrir: los pedidos y los pagos del cliente.
   useEffect(() => {
     dispatch(fetchPedidos({ token }))
+    dispatch(fetchPagos({ token }))
   }, [dispatch, token])
 
-  // Al abrir: GET /pagos.
+  // Un 401 al pedir, cancelar o pagar (token vencido) cierra la sesión.
   useEffect(() => {
-    pedirPrivado('/pagos', token)
-      .then((listaPagos) => setPagos(listaPagos))
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        setErrorPagos(mensajeDe(fallo))
-      })
-      .finally(() => setCargandoPagos(false))
-    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token])
-
-  // Un 401 al pedir o cancelar pedidos (token vencido) cierra la sesión.
-  useEffect(() => {
-    if ([errorPedidos, errorEscritura].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+    const errores = [errorPedidos, errorEscritura, errorPagos, errorPago]
+    if (errores.some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
       onSesionVencida()
     }
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [errorPedidos, errorEscritura])
+  }, [errorPedidos, errorEscritura, errorPagos, errorPago])
 
   if (cargandoPedidos || cargandoPagos) {
     return <LoadingState message="Cargando tus pedidos..." />
@@ -177,32 +177,11 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
     setPedidoAPagarId(pedidoId)
   }
 
-  // Paga un pedido (POST /pagos/createPago): el monto lo fija el servidor y el pago nace PENDIENTE hasta que lo
-  // apruebe un ADMIN. El diálogo se cierra enseguida para que un segundo clic no cree un pago duplicado.
+  // Paga un pedido: el monto lo fija el servidor y el pago nace PENDIENTE hasta que lo apruebe un ADMIN.
+  // El diálogo se cierra enseguida para que un segundo clic no cree un pago duplicado.
   const confirmarPago = () => {
-    const pedidoId = pedidoAPagarId
+    dispatch(createPago({ medioPago, pedidoId: pedidoAPagarId, token }))
     setPedidoAPagarId(null)
-
-    fetch(`${API_URL}/pagos/createPago`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ medioPago, pedidoId }),
-    })
-      .then(leerRespuesta)
-      .then((creado) => {
-        setPagos((actuales) => [...actuales, creado])
-        onAviso(`Registramos tu pago del pedido n.º ${pedidoId}. Falta que lo aprueben.`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
   }
 
   const abrirResena = (detalle) => {
@@ -269,6 +248,12 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
       {errorEscritura !== null && (
         <div className="mt-6">
           <Alert title="No pudimos cancelar el pedido" messages={[mensajeCancelacion(errorEscritura)]} />
+        </div>
+      )}
+
+      {errorPago !== null && (
+        <div className="mt-6">
+          <Alert title="No pudimos registrar el pago" messages={[mensajePago(errorPago)]} />
         </div>
       )}
 

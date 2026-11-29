@@ -12,25 +12,7 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { createDomicilio, fetchDomicilios } from '../components/Redux/domiciliosSlice'
 import { createPedido } from '../components/Redux/pedidosSlice'
-
-const API_URL = import.meta.env.VITE_API_URL
-
-// Mensaje de un error de fetch: el del backend, o uno claro si no hubo respuesta (el error no tiene status).
-const mensajeDe = (fallo) =>
-  fallo.status === undefined
-    ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-    : fallo.message
-
-// Devuelve `data` o lanza un Error con message y status (fetch no manda los errores HTTP al .catch).
-const leerRespuesta = (response) =>
-  response.json().then((cuerpo) => {
-    if (!response.ok) {
-      const fallo = new Error(cuerpo.message)
-      fallo.status = response.status
-      throw fallo
-    }
-    return cuerpo.data
-  })
+import { createPago } from '../components/Redux/pagosSlice'
 
 // Texto fijo para el error al guardar un domicilio (el mensaje de Axios termina en el código HTTP).
 const mensajeDomicilio = (error) => {
@@ -63,6 +45,23 @@ const mensajeCheckout = (error) => {
   return 'No pudimos confirmar tu pedido.'
 }
 
+// Texto fijo para el error al registrar el pago. El 503 es de un medio de pago que el backend no tiene disponible.
+const mensajePago = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor.'
+  }
+  if (error.includes('400')) {
+    return 'Los pagos de este pedido están bloqueados.'
+  }
+  if (error.includes('409')) {
+    return 'El pedido está cancelado o ya tiene un pago aprobado.'
+  }
+  if (error.includes('503')) {
+    return 'Ese medio de pago no está disponible por ahora.'
+  }
+  return 'Ocurrió un problema con el pago.'
+}
+
 const FORM_VACIO = {
   calle: '',
   numero: '',
@@ -90,8 +89,9 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   // Los domicilios vienen del store; errorEscritura es el error del último alta.
   const dispatch = useDispatch()
   const { domicilios, loading: cargando, error, errorEscritura } = useSelector((state) => state.domicilios)
-  // Error del checkout en el store: acá solo se mira para el 401.
+  // Errores del checkout y del pago en el store: el efecto de abajo los mira para el 401.
   const errorPedido = useSelector((state) => state.pedidos.errorEscritura)
+  const errorPago = useSelector((state) => state.pagos.errorEscritura)
 
   const [domicilioElegidoId, setDomicilioElegidoId] = useState(null)
 
@@ -114,14 +114,15 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
     dispatch(fetchDomicilios({ token }))
   }, [dispatch, token])
 
-  // Un 401 al pedir o guardar domicilios, o al confirmar (token vencido), cierra la sesión.
+  // Un 401 al pedir o guardar domicilios, al confirmar o al pagar (token vencido) cierra la sesión.
   useEffect(() => {
-    if ([error, errorEscritura, errorPedido].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+    const errores = [error, errorEscritura, errorPedido, errorPago]
+    if (errores.some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
       onSesionVencida()
     }
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, errorEscritura, errorPedido])
+  }, [error, errorEscritura, errorPedido, errorPago])
 
   if (cargando || cargandoCarrito) {
     return <LoadingState message="Cargando tus domicilios..." />
@@ -185,7 +186,7 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   }
 
   // Confirma el pedido (checkout): el backend valida y descuenta el stock, arma un subpedido por chef
-  // y vacía la cesta del servidor. Con el pedido creado registra el pago (POST /pagos/createPago): queda PENDIENTE
+  // y vacía la cesta del servidor. Con el pedido creado registra el pago: queda PENDIENTE
   // hasta que lo apruebe un ADMIN. Si el pago falla, el pedido ya existe y se puede pagar desde Mis pedidos.
   const confirmar = () => {
     setConfirmando(true)
@@ -202,27 +203,19 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
 
       const pedido = resultado.payload
       onPedidoCreado()
-      fetch(`${API_URL}/pagos/createPago`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`, // ruta privada
-        },
-        body: JSON.stringify({ medioPago, pedidoId: pedido.id }),
-      })
-        .then(leerRespuesta)
-        .then(() => {
+      dispatch(createPago({ medioPago, pedidoId: pedido.id, token })).then((pago) => {
+        if (pago.error === undefined) {
           onAviso(`Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`)
           navigate('/pedidos')
-        })
-        .catch((fallo) => {
-          if (fallo.status === 401) {
-            onSesionVencida()
-            return
-          }
-          onAviso(`Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajeDe(fallo)} Podés pagarlo desde Mis pedidos.`, 'error')
-          navigate('/pedidos')
-        })
+          return
+        }
+        // Con 401 el efecto de arriba cierra la sesión.
+        if (pago.error.message.includes('401')) {
+          return
+        }
+        onAviso(`Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajePago(pago.error.message)} Podés pagarlo desde Mis pedidos.`, 'error')
+        navigate('/pedidos')
+      })
     })
   }
 

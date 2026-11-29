@@ -16,6 +16,8 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { deleteResena, fetchResenas } from '../components/Redux/resenasSlice'
 import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
+import { fetchPagos, updateEstadoPago } from '../components/Redux/pagosSlice'
+import Alert from '../components/comunes/Alert'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -48,6 +50,23 @@ const mensajeDe = (fallo) =>
     ? 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
     : fallo.message
 
+// Texto fijo para el error al cambiar el estado de un pago (el mensaje de Axios termina en el código HTTP).
+const mensajeEstadoPago = (error) => {
+  if (error.includes('Network')) {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (error.includes('409')) {
+    return 'El pago ya cambió de estado y no admite esa acción.'
+  }
+  if (error.includes('403')) {
+    return 'No tenés permisos para modificar pagos.'
+  }
+  if (error.includes('404')) {
+    return 'El pago ya no existe.'
+  }
+  return 'No pudimos actualizar el pago.'
+}
+
 // Textos del diálogo de confirmación; la clave es el estado nuevo del pago.
 const TEXTOS_ACCION = {
   APROBADO: {
@@ -55,21 +74,18 @@ const TEXTOS_ACCION = {
     mensaje: 'El pedido y sus subpedidos pasan a "Recibido" y los chefs pueden empezar a prepararlo.',
     boton: 'Aprobar pago',
     variante: 'primary',
-    aviso: 'Aprobaste el pago',
   },
   RECHAZADO: {
     titulo: '¿Rechazar este pago?',
     mensaje: 'El cliente va a poder intentar pagar de nuevo. Después de 5 rechazos se bloquean los pagos del pedido.',
     boton: 'Rechazar pago',
     variante: 'danger',
-    aviso: 'Rechazaste el pago',
   },
   REEMBOLSADO: {
     titulo: '¿Marcar el pago como reembolsado?',
     mensaje: 'Solo registra el reembolso en el sistema: la API no devuelve el dinero ni cambia el pedido.',
     boton: 'Marcar reembolsado',
     variante: 'danger',
-    aviso: 'Marcaste el pago como reembolsado',
   },
 }
 
@@ -128,10 +144,17 @@ function Admin({ onSesionVencida, onAviso }) {
   // Diálogo de confirmación para eliminar una reseña: la reseña elegida o null si está cerrado.
   const [resenaAEliminar, setResenaAEliminar] = useState(null)
 
-  const [pagos, setPagos] = useState([])
+  // Los pagos vienen del store; errorEscritura es el error del último cambio de estado.
+  const {
+    pagos,
+    loading: cargandoPagos,
+    error: errorPagos,
+    errorEscritura: errorEstadoPago,
+  } = useSelector((state) => state.pagos)
 
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState(null)
+  // Carga y error de los usuarios.
+  const [cargandoUsuarios, setCargandoUsuarios] = useState(true)
+  const [errorUsuarios, setErrorUsuarios] = useState(null)
 
   const [usuarios, setUsuarios] = useState([])
 
@@ -181,21 +204,32 @@ function Admin({ onSesionVencida, onAviso }) {
   const [errorRol, setErrorRol] = useState(null)
   const [cambiandoRol, setCambiandoRol] = useState(false)
 
-  // Al abrir: GET /pagos y /users juntos (Promise.all).
+  // Al abrir: los pagos de todos los clientes.
   useEffect(() => {
-    Promise.all([pedirPrivado('/pagos', token), pedirPrivado('/users', token)])
-      .then(([listaPagos, listaUsuarios]) => {
-        setPagos(listaPagos)
-        setUsuarios(listaUsuarios)
-      })
+    dispatch(fetchPagos({ token }))
+  }, [dispatch, token])
+
+  // Un 401 al pedir o cambiar pagos (token vencido) cierra la sesión.
+  useEffect(() => {
+    if ([errorPagos, errorEstadoPago].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorPagos, errorEstadoPago])
+
+  // Al abrir: GET /users.
+  useEffect(() => {
+    pedirPrivado('/users', token)
+      .then((listaUsuarios) => setUsuarios(listaUsuarios))
       .catch((fallo) => {
         if (fallo.status === 401) {
           onSesionVencida()
           return
         }
-        setError(mensajeDe(fallo))
+        setErrorUsuarios(mensajeDe(fallo))
       })
-      .finally(() => setCargando(false))
+      .finally(() => setCargandoUsuarios(false))
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render y el GET se repetiría.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
@@ -247,38 +281,18 @@ function Admin({ onSesionVencida, onAviso }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usuarioAbiertoId, token])
 
-  if (cargando) {
+  if (cargandoPagos || cargandoUsuarios) {
     return <LoadingState message="Cargando los pagos..." />
   }
+  const error = errorPagos ?? errorUsuarios
   if (error !== null) {
     return <ErrorState message={error} />
   }
 
-  // Confirma el diálogo: PATCH /pagos/{id}/estado. Se cierra enseguida para que un segundo clic no repita la acción.
+  // Confirma el diálogo y se cierra enseguida para que un segundo clic no repita la acción; el slice reemplaza el pago.
   const confirmarAccion = () => {
-    const { pagoId, estado } = accion
+    dispatch(updateEstadoPago({ id: accion.pagoId, estado: accion.estado, token }))
     setAccion(null)
-
-    fetch(`${API_URL}/pagos/${pagoId}/estado`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({ estado }),
-    })
-      .then(leerRespuesta)
-      .then((actualizado) => {
-        setPagos((actuales) => actuales.map((pago) => (pago.id === actualizado.id ? actualizado : pago)))
-        onAviso(`${TEXTOS_ACCION[estado].aviso} n.º ${pagoId}`)
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        onAviso(mensajeDe(fallo), 'error')
-      })
   }
 
   // Handler de los inputs del formulario nuevo; al corregir un campo limpia su error.
@@ -557,11 +571,18 @@ function Admin({ onSesionVencida, onAviso }) {
         <Tabs tabs={pestanas} activeId={pestana} onChange={setPestana} label="Administración" />
 
         {pestana === 'pagos' && (
-          <PagosPanel
-            pagos={ordenados}
-            textosAccion={TEXTOS_ACCION}
-            onAccion={(pagoId, estado) => setAccion({ pagoId, estado })}
-          />
+          <>
+            {errorEstadoPago !== null && (
+              <div className="mt-6">
+                <Alert title="No pudimos actualizar el pago" messages={[mensajeEstadoPago(errorEstadoPago)]} />
+              </div>
+            )}
+            <PagosPanel
+              pagos={ordenados}
+              textosAccion={TEXTOS_ACCION}
+              onAccion={(pagoId, estado) => setAccion({ pagoId, estado })}
+            />
+          </>
         )}
 
         {pestana === 'usuarios' && (
