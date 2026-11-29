@@ -575,9 +575,9 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 15.5 `resenasSlice` (`fetchResenasByPlato` para `DetallePlato` y `fetchResenas` para `PerfilChef`).
   - [x] 15.6 Limpieza: `leerRespuesta` y estados `cargando`/`error` que quedaron sin uso; buscar `localStorage`, `sessionStorage`, `fetch` en componentes y `let`/`var`; README con la estructura de Redux.
   - [x] 15.7 Alcance nuevo (29/11): todo el acceso al backend pasa a Redux. Reglas actualizadas e inventario de los 32 `fetch(` que quedaban.
-  - [ ] 15.8 `chefProfilesSlice`: `GET /chef-profiles` (`Inicio`, `DetallePlato`, `PerfilChef` y `Perfil`), `POST`, `PUT` y foto.
+  - [x] 15.8 `chefProfilesSlice`: `GET /chef-profiles` (`Inicio`, `DetallePlato`, `PerfilChef` y `Perfil`), `POST`, `PUT` y foto.
     - [x] 15.8.1 `fetchChefProfiles` y sus tres lecturas públicas (`Inicio`, `DetallePlato` y `PerfilChef`). Probado en el navegador **contra un backend simulado** (el real estaba apagado): con perfil, sin perfil, chef inexistente, lista vacía y error 500. **Falta repetirlo con el real y ver Redux DevTools.**
-    - [ ] 15.8.2 `Perfil`: lectura, `POST`, `PUT` y foto.
+    - [x] 15.8.2 `createChefProfile`, `updateChefProfile` y `updateFotoChef` (con `errorEscritura`); la presentación de `Perfil` sale del store y los errores van con texto fijo por código. Se mantiene el Toast de éxito porque esta escritura usa `.then` (decisión #20). Probado en el navegador **contra un backend simulado**: crear, editar, 400, 403, foto rechazada y reintento, foto subida (`multipart/form-data` con campo `file`), sin `GET` extra y 401 (vuelve a `/perfil` sin el error viejo). **Falta repetirlo con el real y ver Redux DevTools.**
   - [ ] 15.9 `domiciliosSlice`, `pedidosSlice` y `pagosSlice` (`Checkout`, `MisPedidos` y los pagos de `Admin`); `carritoVaciado` después del checkout.
   - [ ] 15.10 `resenasSlice`: `createResena`.
   - [ ] 15.11 `usuariosSlice`: usuarios del ADMIN, `/users/me` y contraseña; `authSlice` escucha la edición del perfil.

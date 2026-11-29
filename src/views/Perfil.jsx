@@ -1,11 +1,17 @@
 // Perfil (/perfil, cualquier rol con sesión): datos de la cuenta (GET y PUT /users/me), cambio de contraseña (PUT /users/me/password)
-// y, para el CHEF, su presentación pública (GET, POST y PUT /chef-profiles).
+// y, para el CHEF, su presentación pública (Redux).
 import { useEffect, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import ContenidoAsync from '../components/comunes/ContenidoAsync'
 import ChefProfileForm from '../components/chef/ChefProfileForm'
 import DatosCuentaForm from '../components/auth/DatosCuentaForm'
 import PasswordForm from '../components/auth/PasswordForm'
+import {
+  createChefProfile,
+  fetchChefProfiles,
+  updateChefProfile,
+  updateFotoChef,
+} from '../components/Redux/chefProfilesSlice'
 
 const API_URL = import.meta.env.VITE_API_URL
 
@@ -58,16 +64,28 @@ const MAX_TEXTO_CHEF = 2000
 const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES_FOTO = 5 * 1024 * 1024
 
-// Sube la foto (PUT /chef-profiles/{id}/foto, multipart, campo "file") y devuelve el perfil con la fotoUrl nueva.
-// No se escribe el Content-Type: el navegador lo arma con el boundary; si se pone a mano el backend no lee el archivo.
-const subirFoto = (perfilId, archivo, token) => {
-  const cuerpo = new FormData()
-  cuerpo.append('file', archivo)
-  return fetch(`${API_URL}/chef-profiles/${perfilId}/foto`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}` }, // ruta privada (sin Content-Type, ver arriba)
-    body: cuerpo,
-  }).then(leerRespuesta)
+// Texto fijo para el error de una escritura de la presentación (el mensaje de Axios termina en el código HTTP).
+// operacion ('perfil' o 'foto') hace falta para avisar que, si falló la foto, el texto sí se guardó.
+const mensajeChef = (error, operacion) => {
+  if (error === null) {
+    return null
+  }
+  const inicio = operacion === 'foto' ? 'Guardamos tu presentación, pero no pudimos subir la foto. ' : ''
+  if (error.includes('Network')) {
+    return `${inicio}No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.`
+  }
+  if (error.includes('400')) {
+    return operacion === 'foto'
+      ? `${inicio}Tiene que ser una imagen JPG, PNG o WEBP de hasta 5 MB.`
+      : 'Revisá los datos e intentá de nuevo.'
+  }
+  if (error.includes('403')) {
+    return `${inicio}No tenés permisos para modificar esta presentación.`
+  }
+  if (error.includes('404')) {
+    return `${inicio}La presentación ya no existe.`
+  }
+  return `${inicio}No pudimos completar la operación.`
 }
 
 // La API devuelve null en los textos que el chef no cargó.
@@ -111,36 +129,52 @@ function Perfil({ onSesionVencida, onAviso }) {
   const [errorPassword, setErrorPassword] = useState(null)
   const [guardandoPassword, setGuardandoPassword] = useState(false)
 
-  // Presentación del chef: el perfil guardado (null si todavía no lo creó), el formulario, sus errores y el guardado en curso.
-  const [perfilChef, setPerfilChef] = useState(null)
-  const [formChef, setFormChef] = useState(CHEF_VACIO)
+  // Presentación del chef: la guardada sale del store (null si todavía no la creó).
+  const dispatch = useDispatch()
+  const rol = useSelector((state) => state.auth.user?.role)
+  const userId = useSelector((state) => state.auth.user?.userId)
+  const {
+    chefProfiles,
+    loading: cargandoPerfiles,
+    error: errorPerfiles,
+    errorEscritura: errorEscrituraChef,
+  } = useSelector((state) => state.chefProfiles)
+  const perfilChef = chefProfiles.find((perfil) => perfil.userId === userId) ?? null
+
+  // Lo que el chef escribió, o null si no tocó nada: en ese caso el formulario muestra la presentación guardada.
+  const [edicionChef, setFormChef] = useState(null)
+  const formChef = edicionChef ?? (perfilChef === null ? CHEF_VACIO : aFormularioChef(perfilChef))
   const [erroresChef, setErroresChef] = useState({})
-  const [errorChef, setErrorChef] = useState(null)
   const [guardandoChef, setGuardandoChef] = useState(false)
+  // Última escritura despachada: 'perfil' o 'foto'.
+  const [operacionChef, setOperacionChef] = useState('perfil')
 
   // Foto elegida en el equipo (File o null); se sube al guardar, después del perfil.
   const [fotoArchivo, setFotoArchivo] = useState(null)
 
-  // Al abrir: GET /users/me, que llena el usuario y el formulario. Si es CHEF, también busca su perfil público.
+  // Al abrir: si es CHEF, los perfiles públicos (el suyo se busca por userId).
+  useEffect(() => {
+    if (rol === 'CHEF') {
+      dispatch(fetchChefProfiles())
+    }
+  }, [dispatch, rol])
+
+  // Un 401 al guardar la presentación (token vencido) cierra la sesión.
+  useEffect(() => {
+    if (errorEscrituraChef !== null && errorEscrituraChef.includes('401')) {
+      onSesionVencida()
+    }
+    // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorEscrituraChef])
+
+  // Al abrir: GET /users/me, que llena el usuario y el formulario.
   useEffect(() => {
     fetch(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then(leerRespuesta)
       .then((data) => {
         setUsuario(data)
         setForm(aFormulario(data))
-        if (data.role !== 'CHEF') {
-          return null
-        }
-        // No hay endpoint por id de usuario (GET /chef-profiles/{id} usa el id del perfil): se busca en la lista pública.
-        return fetch(`${API_URL}/chef-profiles`)
-          .then(leerRespuesta)
-          .then((perfiles) => (perfiles ?? []).find((perfil) => perfil.userId === data.id) ?? null)
-      })
-      .then((perfil) => {
-        if (perfil !== null) {
-          setPerfilChef(perfil)
-          setFormChef(aFormularioChef(perfil))
-        }
       })
       .catch((fallo) => {
         if (fallo.status === 401) {
@@ -231,8 +265,16 @@ function Perfil({ onSesionVencida, onAviso }) {
     setErroresChef({ ...erroresChef, foto: null })
   }
 
-  // Guarda la presentación: POST la primera vez y PUT (con el id del perfil) después; si hay foto elegida, la sube a continuación.
-  // Se actualiza el estado local con lo que devuelve la API.
+  // La presentación quedó guardada: el formulario vuelve a mostrar lo del store (con la fotoUrl nueva, si se subió).
+  const presentacionGuardada = (texto) => {
+    setGuardandoChef(false)
+    setFormChef(null)
+    setFotoArchivo(null)
+    onAviso(texto)
+  }
+
+  // Guarda la presentación: POST la primera vez y PUT (con el id del perfil) después; si hay foto elegida, la sube a
+  // continuación. Los errores quedan en el store y el slice actualiza la lista.
   const handleChefSubmit = (event) => {
     event.preventDefault()
 
@@ -243,53 +285,39 @@ function Perfil({ onSesionVencida, onAviso }) {
     }
 
     const editando = perfilChef !== null
+    const texto = editando ? 'Guardaste tu presentación' : 'Creaste tu presentación'
+    const datos = {
+      especialidad: formChef.especialidad.trim(),
+      nacionalidad: formChef.nacionalidad.trim(),
+      fotoUrl: formChef.fotoUrl.trim(),
+      biografia: formChef.biografia.trim(),
+      descripcion: formChef.descripcion.trim(),
+    }
 
     setGuardandoChef(true)
-    setErrorChef(null)
-    fetch(editando ? `${API_URL}/chef-profiles/${perfilChef.id}` : `${API_URL}/chef-profiles`, {
-      method: editando ? 'PUT' : 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`, // ruta privada
-      },
-      body: JSON.stringify({
-        especialidad: formChef.especialidad.trim(),
-        nacionalidad: formChef.nacionalidad.trim(),
-        fotoUrl: formChef.fotoUrl.trim(),
-        biografia: formChef.biografia.trim(),
-        descripcion: formChef.descripcion.trim(),
-      }),
+    setOperacionChef('perfil')
+    // .then porque la foto necesita el id del perfil recién guardado.
+    dispatch(
+      editando ? updateChefProfile({ id: perfilChef.id, datos, token }) : createChefProfile({ datos, token }),
+    ).then((resultado) => {
+      if (resultado.error !== undefined) {
+        setGuardandoChef(false)
+        return
+      }
+      if (fotoArchivo === null) {
+        presentacionGuardada(texto)
+        return
+      }
+      // Si falla la subida, el perfil ya está en el store: al reintentar se edita y no se crea un duplicado.
+      setOperacionChef('foto')
+      dispatch(updateFotoChef({ id: resultado.payload.id, archivo: fotoArchivo, token })).then((subida) => {
+        if (subida.error !== undefined) {
+          setGuardandoChef(false)
+          return
+        }
+        presentacionGuardada(texto)
+      })
     })
-      .then(leerRespuesta)
-      .then((guardado) =>
-        fotoArchivo === null
-          ? guardado
-          : // Si falla la subida, el perfil ya existe: el error lo lleva para quedarnos con él y no crear un duplicado al reintentar.
-            subirFoto(guardado.id, fotoArchivo, token).catch((fallo) => {
-              fallo.perfilGuardado = guardado
-              throw fallo
-            })
-      )
-      .then((guardado) => {
-        setPerfilChef(guardado)
-        setFormChef(aFormularioChef(guardado))
-        setFotoArchivo(null)
-        onAviso(editando ? 'Guardaste tu presentación' : 'Creaste tu presentación')
-      })
-      .catch((fallo) => {
-        if (fallo.status === 401) {
-          onSesionVencida()
-          return
-        }
-        if (fallo.perfilGuardado !== undefined) {
-          setPerfilChef(fallo.perfilGuardado)
-          setFormChef(aFormularioChef(fallo.perfilGuardado))
-          setErrorChef(`Guardamos tu presentación, pero no pudimos subir la foto: ${mensajeDe(fallo)}`)
-          return
-        }
-        setErrorChef(mensajeDe(fallo))
-      })
-      .finally(() => setGuardandoChef(false))
   }
 
   // Handler de los inputs de la contraseña.
@@ -349,9 +377,10 @@ function Perfil({ onSesionVencida, onAviso }) {
         Revisá los datos de tu cuenta y corregí lo que haga falta.
       </p>
 
+      {/* Al CHEF también se le espera su presentación: sin ella el formulario creería que todavía no la creó */}
       <ContenidoAsync
-        cargando={cargando}
-        error={error}
+        cargando={cargando || (rol === 'CHEF' && cargandoPerfiles)}
+        error={error ?? (rol === 'CHEF' ? errorPerfiles : null)}
         vacio={false}
         mensajeCarga="Cargando tu perfil..."
       >
@@ -371,7 +400,7 @@ function Perfil({ onSesionVencida, onAviso }) {
               <ChefProfileForm
                 datos={formChef}
                 errores={erroresChef}
-                error={errorChef}
+                error={mensajeChef(errorEscrituraChef, operacionChef)}
                 existe={perfilChef !== null}
                 guardando={guardandoChef}
                 foto={fotoArchivo}
