@@ -63,9 +63,13 @@ function MisPublicaciones({ onSesionVencida }) {
   const [descuentoTexto, setDescuentoTexto] = useState('')
   const [errorDescuento, setErrorDescuento] = useState(null)
 
-  // Al abrir: las publicaciones del chef, en todos los estados.
+  // Al abrir: las publicaciones del chef, en todos los estados. Solo si el store está vacío: sus cambios ya lo actualizan.
   useEffect(() => {
-    dispatch(fetchMisPlatos({ token }))
+    if (platos.length === 0) {
+      dispatch(fetchMisPlatos({ token }))
+    }
+    // Solo al abrir: platos queda afuera para no volver a pedir después de crear, editar o borrar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, token])
 
   // Un 401 al pedir o cambiar publicaciones (token vencido) cierra la sesión.
