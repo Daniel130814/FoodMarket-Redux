@@ -90,7 +90,7 @@ const authSlice = createSlice({
       })
       .addCase(register.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
+        state.error = action.payload; // guarda el mensaje que vino de rejectWithValue
       })
       // El usuario editó su perfil: la sesión (Header) toma los datos nuevos. Se conservan userId y role.
       .addCase(updateMiUsuario.fulfilled, (state, action) => {
