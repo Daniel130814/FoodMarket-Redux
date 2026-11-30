@@ -14,6 +14,7 @@ import ErrorState from '../components/comunes/ErrorState'
 import { fetchCategorias } from '../components/Redux/categoriasSlice'
 import { fetchIngredientes } from '../components/Redux/ingredientesSlice'
 import { createPlato, fetchPlatoPropio, updatePlato, uploadImagenPlato } from '../components/Redux/misPlatosSlice'
+import { mostrarAviso } from '../components/Redux/avisosSlice'
 
 // Texto fijo para el error al guardar (el mensaje de Axios termina en el código HTTP). paso: 'plato' (el primer
 // guardado) o 'imagenes' (subir las fotos y publicar, con el plato ya guardado).
@@ -94,8 +95,8 @@ const validar = (datos, cantidadArchivos) => {
   }
 }
 
-// Props: onSesionVencida (401), onAviso (Toast). El token y el userId (evita editar platos ajenos) salen del store.
-function PublicarPlato({ onSesionVencida, onAviso }) {
+// Props: onSesionVencida (401). El token y el userId (evita editar platos ajenos) salen del store.
+function PublicarPlato({ onSesionVencida }) {
   // Token y userId del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
   const userId = useSelector((state) => state.auth.user?.userId)
@@ -260,7 +261,8 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
       return
     }
     // Pasa a /publicar/{id} para que Guardar lo edite y no lo duplique. La vista no se desmonta.
-    onAviso(`Creamos el plato, pero no pudimos terminar de cargar las imágenes. ${mensajeGuardado(mensaje, 'imagenes')}`, 'error')
+    const texto = `Creamos el plato, pero no pudimos terminar de cargar las imágenes. ${mensajeGuardado(mensaje, 'imagenes')}`
+    dispatch(mostrarAviso({ texto, tipo: 'error' }))
     navigate(`/publicar/${guardado.id}`, { replace: true })
   }
 
@@ -323,7 +325,8 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
             return
           }
           // Vuelve a la lista: Mis publicaciones se monta de nuevo y pide sus platos.
-          onAviso(editando ? `Guardaste los cambios de ${final.payload.nombre}` : `Creaste ${final.payload.nombre}`)
+          const texto = editando ? `Guardaste los cambios de ${final.payload.nombre}` : `Creaste ${final.payload.nombre}`
+          dispatch(mostrarAviso({ texto, tipo: 'exito' }))
           navigate('/mis-publicaciones')
         })
     })

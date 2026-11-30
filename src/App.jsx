@@ -222,10 +222,7 @@ function App() {
     // PublicarPlato sirve para crear y para editar: se arma una vez y se usa en las dos rutas.
     const formularioPlato = protegida(
       ['CHEF'],
-      <PublicarPlato
-        onSesionVencida={sesionVencida}
-        onAviso={avisar}
-      />
+      <PublicarPlato onSesionVencida={sesionVencida} />
     )
 
     return (
