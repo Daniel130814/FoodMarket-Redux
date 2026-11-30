@@ -7,10 +7,11 @@
 | Slice (`state.<clave>`) | Qué guarda | Thunks |
 | ----------------------- | ---------- | ------ |
 | `auth` | Sesión: `user`, `token`, `isAuthenticated`, `loading`, `error` | `login`, `register` y el reducer `logout` |
-| `platos` | `platos` (con filtros), `platoActual` (detalle), `recomendado` (portada), `misPlatos` y `platoPropio` (chef) | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado`, `fetchMisPlatos`, `fetchPlatoPropio`, `createPlato`, `updatePlato`, `uploadImagenPlato`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento`, `deletePlato` |
+| `platos` | `platos` (con filtros), `platoActual` (detalle) y `recomendado` (portada). Solo rutas públicas | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado` |
+| `misPlatos` | `misPlatos` (las publicaciones del chef) y `platoPropio` (el que está editando) | `fetchMisPlatos`, `fetchPlatoPropio`, `createPlato`, `updatePlato`, `uploadImagenPlato`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento`, `deletePlato` |
 | `categorias` | `categorias` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
 | `ingredientes` | `ingredientes` para armar un plato | `fetchIngredientes` |
-| `resenas` | `resenas` de un plato, de un chef o todas | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `createResena`, `deleteResena` |
+| `resenas` | `resenas` (todas), `resenasDelPlato` y `resenasDelChef` (esta con `loadingChef` y `errorChef`) | `fetchResenas`, `fetchResenasByPlato`, `fetchResenasByChef`, `createResena`, `deleteResena` |
 | `chefProfiles` | `chefProfiles` (la presentación de cada chef) | `fetchChefProfiles`, `createChefProfile`, `updateChefProfile`, `updateFotoChef` |
 | `carrito` | `carrito` (`id`, `items`, `totalEstimado`) | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
 | `domicilios` | `domicilios` del cliente | `fetchDomicilios`, `createDomicilio` |
@@ -19,7 +20,7 @@
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
 
-Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT.
+Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT. `misPlatos` está aparte de `platos` porque es otra funcionalidad (gestionar publicaciones, con token y escrituras) y no la lectura del catálogo.
 
 ## 2. Recorrido de un GET (el catálogo)
 
@@ -76,8 +77,10 @@ Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `err
 - **¿Por qué `usuarios` tiene `loadingDetalle`?** Con un solo `loading`, abrir un usuario tapaba toda la vista de administración y cerraba el diálogo.
 - **¿Por qué quedan `.then` después de `dispatch`?** La regla es no usarlos. Quedan donde el paso siguiente depende del resultado (ver 3 ter), en la cesta, en el borrado de reseñas y en el aviso de pedidos por atender del `Header`.
 - **¿Cómo se entera la sesión de un cambio de perfil?** `authSlice` escucha `updateMiUsuario.fulfilled` y actualiza el nombre del `Header`.
+- **¿Por qué hay tres listas de reseñas?** Con un solo array, una vista podía mostrar lo que había cargado otra. Cada GET escribe en la suya y `deleteResena` saca el id de las tres.
+- **¿Por qué el perfil del chef pide dos listas?** Muestra las reseñas del chef y, en cada tarjeta, las estrellas, que `PlatoRating` calcula con todas. Las del chef tienen `loadingChef` y `errorChef` para que la respuesta de una no apague la carga de la otra.
 - **¿Por qué `authSlice` separado de usuarios?** La sesión (quién está logueado, token, rol) no es la entidad usuarios del panel Admin.
-- **¿Cómo se verificó?** En el navegador, la mayoría de los flujos contra el backend real. Con un backend simulado: `/admin` (usuarios y pagos), reseñar y avanzar un pedido. **Falta repetirlos con el real y mirar las acciones en Redux DevTools** (`@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` o `/rejected`).
+- **¿Cómo se verificó?** En el navegador, la mayoría de los flujos contra el backend real. Con un backend simulado: `/admin` (usuarios, pagos y borrado de reseñas), reseñar y avanzar un pedido. **Falta repetirlos con el real y mirar las acciones en Redux DevTools** (`@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` o `/rejected`).
 
 ## 6. Preguntas para la profesora (consulta del lunes)
 
@@ -86,5 +89,6 @@ Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `err
 3. ¿Está bien leer el resultado del `dispatch` en un **`.then`** cuando el paso siguiente depende de él (pago después del pedido, fotos después del plato)?
 4. ¿Se acepta un campo `errorEscritura` aparte del `error` global, para que una escritura fallida no oculte la lista?
 5. ¿Alcanza con un `authSlice` separado, o prefiere el token dentro de un slice de usuario?
+6. ¿Está bien tener un `misPlatosSlice` aparte para las publicaciones del chef, o va todo en `platosSlice`?
 
 > El lunes 30/11 es también la fecha de entrega: conviene mandarle las preguntas por mail antes.

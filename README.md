@@ -66,10 +66,11 @@ Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axi
 | Slice (`state.<clave>`) | Qué guarda | Thunks |
 | ----------------------- | ---------- | ------ |
 | `auth` | Sesión: `user`, `token`, `isAuthenticated`, `loading`, `error` | `login`, `register` y el reducer `logout` |
-| `platos` | `platos` (con filtros), `platoActual` (detalle), `recomendado` (portada), `misPlatos` y `platoPropio` (chef) | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado`, `fetchMisPlatos`, `fetchPlatoPropio`, `createPlato`, `updatePlato`, `uploadImagenPlato`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento`, `deletePlato` |
+| `platos` | `platos` (con filtros), `platoActual` (detalle) y `recomendado` (portada). Solo rutas públicas | `fetchPlatos`, `fetchPlatoById`, `fetchPlatoRecomendado` |
+| `misPlatos` | `misPlatos` (las publicaciones del chef) y `platoPropio` (el que está editando) | `fetchMisPlatos`, `fetchPlatoPropio`, `createPlato`, `updatePlato`, `uploadImagenPlato`, `updateStockPlato`, `updateEstadoPlato`, `updateDescuento`, `deleteDescuento`, `deletePlato` |
 | `categorias` | `categorias` | `fetchCategorias`, `createCategoria`, `updateCategoria`, `deleteCategoria` |
 | `ingredientes` | `ingredientes` para armar un plato | `fetchIngredientes` |
-| `resenas` | `resenas` de un plato, de un chef o todas | `fetchResenasByPlato`, `fetchResenasByChef`, `fetchResenas`, `createResena`, `deleteResena` |
+| `resenas` | `resenas` (todas), `resenasDelPlato` y `resenasDelChef` (esta con `loadingChef` y `errorChef`) | `fetchResenas`, `fetchResenasByPlato`, `fetchResenasByChef`, `createResena`, `deleteResena` |
 | `chefProfiles` | `chefProfiles` (la presentación de cada chef) | `fetchChefProfiles`, `createChefProfile`, `updateChefProfile`, `updateFotoChef` |
 | `carrito` | `carrito` (`id`, `items`, `totalEstimado`) | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
 | `domicilios` | `domicilios` del cliente | `fetchDomicilios`, `createDomicilio` |
