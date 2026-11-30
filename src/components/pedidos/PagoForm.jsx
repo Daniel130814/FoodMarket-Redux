@@ -63,7 +63,6 @@ function PagoForm({ formId, disabled, autoFocus, onSubmit }) {
         </div>
         {esTarjeta ? (
           <>
-            <p className="text-body-sm text-on-surface-variant">Esta operación no genera un cargo en tu tarjeta.</p>
             <FormField
               label="Titular" name="titular" value={tarjeta.titular}
               onChange={cambiarTarjeta} error={errores.titular}
