@@ -1,4 +1,4 @@
-// Formulario de pago compartido por el checkout y Mis pedidos. Los datos de prueba quedan en sus campos.
+// Formulario de pago compartido por el checkout y Mis pedidos. Los datos de tarjeta quedan en el formulario.
 import { useState } from 'react'
 import FormField from '../comunes/FormField'
 import MedioPagoSelect from './MedioPagoSelect'
@@ -24,7 +24,7 @@ function PagoForm({ formId, disabled, autoFocus, onSubmit }) {
     setErrores({ ...errores, [name]: null })
   }
 
-  // Valida el formato de los datos ficticios antes de pedir la autorización simulada.
+  // Valida el formato de los campos antes de confirmar el pago.
   const confirmar = (event) => {
     event.preventDefault()
     if (disabled) {
@@ -40,7 +40,7 @@ function PagoForm({ formId, disabled, autoFocus, onSubmit }) {
       nuevosErrores.titular = 'Ingresá el nombre del titular.'
     }
     if (!/^\d{13,19}$/.test(tarjeta.numeroTarjeta.replace(/\s/g, ''))) {
-      nuevosErrores.numeroTarjeta = 'Ingresá un número de prueba de 13 a 19 dígitos.'
+      nuevosErrores.numeroTarjeta = 'El número de tarjeta debe tener entre 13 y 19 dígitos.'
     }
     if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(tarjeta.vencimiento.trim())) {
       nuevosErrores.vencimiento = 'Ingresá el vencimiento en formato MM/AA.'
@@ -63,15 +63,14 @@ function PagoForm({ formId, disabled, autoFocus, onSubmit }) {
         </div>
         {esTarjeta ? (
           <>
-            <p className="text-body-sm text-on-surface-variant">Usá datos ficticios. La autorización es simulada.</p>
+            <p className="text-body-sm text-on-surface-variant">Esta operación no genera un cargo en tu tarjeta.</p>
             <FormField
               label="Titular" name="titular" value={tarjeta.titular}
-              onChange={cambiarTarjeta} error={errores.titular} placeholder="Ana Pérez"
+              onChange={cambiarTarjeta} error={errores.titular}
             />
             <FormField
               label="Número de tarjeta" name="numeroTarjeta" value={tarjeta.numeroTarjeta}
               onChange={cambiarTarjeta} error={errores.numeroTarjeta} inputMode="numeric"
-              placeholder="4242 4242 4242 4242"
             />
             <div className="grid gap-4 min-[380px]:grid-cols-2">
               <FormField
@@ -80,7 +79,7 @@ function PagoForm({ formId, disabled, autoFocus, onSubmit }) {
               />
               <FormField
                 label="Código de seguridad" name="codigoSeguridad" value={tarjeta.codigoSeguridad}
-                onChange={cambiarTarjeta} error={errores.codigoSeguridad} inputMode="numeric" placeholder="123"
+                onChange={cambiarTarjeta} error={errores.codigoSeguridad} inputMode="numeric"
               />
             </div>
           </>
