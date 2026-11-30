@@ -208,12 +208,14 @@ function App() {
   }, [user, token, dispatch])
 
   // Los favoritos se cargan al iniciar sesión, como la cesta: los corazones están en varias vistas.
+  // Depende del rol y no de user: editar el perfil crea un objeto user nuevo y no debe volver a pedir la lista.
+  const rolFavoritos = user?.role
   useEffect(() => {
-    if (user === null || user.role !== 'CLIENTE') {
+    if (rolFavoritos !== 'CLIENTE') {
       return
     }
     dispatch(fetchFavoritos({ token }))
-  }, [user, token, dispatch])
+  }, [rolFavoritos, token, dispatch])
 
   const { error: errorFavoritos, errorEscritura: errorEscrituraFavoritos } = useSelector((state) => state.favoritos)
 
