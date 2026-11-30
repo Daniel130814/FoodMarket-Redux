@@ -1,72 +1,13 @@
 // Perfil (/perfil, cualquier rol con sesión): datos de la cuenta, cambio de contraseña y, para el CHEF, su presentación
 // pública (todo desde Redux).
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import ContenidoAsync from '../components/comunes/ContenidoAsync'
 import ChefProfileForm from '../components/chef/ChefProfileForm'
 import DatosCuentaForm from '../components/auth/DatosCuentaForm'
 import PasswordForm from '../components/auth/PasswordForm'
-import {
-  createChefProfile,
-  fetchChefProfiles,
-  updateChefProfile,
-  updateFotoChef,
-} from '../components/Redux/chefProfilesSlice'
+import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
 import { fetchMiUsuario } from '../components/Redux/usuariosSlice'
-import { mostrarAviso } from '../components/Redux/avisosSlice'
-
-// Presentación del chef (ChefProfileRequest): los largos máximos son los del backend (ENDPOINTS-CAMBIOS.md); se validan
-// acá para avisar junto al campo antes de enviar.
-const CHEF_VACIO = { especialidad: '', nacionalidad: '', fotoUrl: '', biografia: '', descripcion: '' }
-const MAX_CORTO_CHEF = 100
-const MAX_TEXTO_CHEF = 2000
-
-// Formatos y tamaño máximo de la foto subida (ENDPOINTS.md); se validan acá para avisar antes de subir.
-const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_BYTES_FOTO = 5 * 1024 * 1024
-
-// Texto fijo para el error de una escritura de la presentación (el mensaje de Axios termina en el código HTTP).
-// operacion ('perfil' o 'foto') hace falta para avisar que, si falló la foto, el texto sí se guardó.
-const mensajeChef = (error, operacion) => {
-  if (error === null) {
-    return null
-  }
-  const inicio = operacion === 'foto' ? 'Guardamos tu presentación, pero no pudimos subir la foto. ' : ''
-  if (error.includes('Network')) {
-    return `${inicio}No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.`
-  }
-  if (error.includes('400')) {
-    return operacion === 'foto'
-      ? `${inicio}Tiene que ser una imagen JPG, PNG o WEBP de hasta 5 MB.`
-      : 'Revisá los datos e intentá de nuevo.'
-  }
-  if (error.includes('403')) {
-    return `${inicio}No tenés permisos para modificar esta presentación.`
-  }
-  if (error.includes('404')) {
-    return `${inicio}La presentación ya no existe.`
-  }
-  return `${inicio}No pudimos completar la operación.`
-}
-
-// La API devuelve null en los textos que el chef no cargó.
-const aFormularioChef = (perfil) => ({
-  especialidad: perfil.especialidad ?? '',
-  nacionalidad: perfil.nacionalidad ?? '',
-  fotoUrl: perfil.fotoUrl ?? '',
-  biografia: perfil.biografia ?? '',
-  descripcion: perfil.descripcion ?? '',
-})
-
-// La especialidad es obligatoria acá porque es el título de la tarjeta; la foto, si hay, tiene que ser una URL.
-const validarChef = (datos) => ({
-  ...(datos.especialidad.trim() === '' && { especialidad: 'Escribí tu tipo de cocina, por ejemplo "Pastas caseras".' }),
-  ...(datos.especialidad.length > MAX_CORTO_CHEF && { especialidad: `Máximo ${MAX_CORTO_CHEF} caracteres.` }),
-  ...(datos.nacionalidad.length > MAX_CORTO_CHEF && { nacionalidad: `Máximo ${MAX_CORTO_CHEF} caracteres.` }),
-  ...(datos.fotoUrl.trim() !== '' && !/^https?:\/\/\S+$/.test(datos.fotoUrl.trim()) && { fotoUrl: 'Escribí una URL que empiece con http:// o https://.' }),
-  ...(datos.biografia.length > MAX_TEXTO_CHEF && { biografia: `Máximo ${MAX_TEXTO_CHEF} caracteres.` }),
-  ...(datos.descripcion.length > MAX_TEXTO_CHEF && { descripcion: `Máximo ${MAX_TEXTO_CHEF} caracteres.` }),
-})
 
 // Props: onSesionVencida (401). El token sale del store.
 function Perfil({ onSesionVencida }) {
@@ -79,28 +20,14 @@ function Perfil({ onSesionVencida }) {
     error: errorUsuario,
   } = useSelector((state) => state.usuarios)
 
-  // Presentación del chef: la guardada sale del store (null si todavía no la creó).
+  // De la presentación del chef, la vista usa la carga y los errores; el resto lo lee ChefProfileForm.
   const dispatch = useDispatch()
   const rol = useSelector((state) => state.auth.user?.role)
-  const userId = useSelector((state) => state.auth.user?.userId)
   const {
-    chefProfiles,
     loading: cargandoPerfiles,
     error: errorPerfiles,
     errorEscritura: errorEscrituraChef,
   } = useSelector((state) => state.chefProfiles)
-  const perfilChef = chefProfiles.find((perfil) => perfil.userId === userId) ?? null
-
-  // Lo que el chef escribió, o null si no tocó nada: en ese caso el formulario muestra la presentación guardada.
-  const [edicionChef, setFormChef] = useState(null)
-  const formChef = edicionChef ?? (perfilChef === null ? CHEF_VACIO : aFormularioChef(perfilChef))
-  const [erroresChef, setErroresChef] = useState({})
-  const [guardandoChef, setGuardandoChef] = useState(false)
-  // Última escritura despachada: 'perfil' o 'foto'.
-  const [operacionChef, setOperacionChef] = useState('perfil')
-
-  // Foto elegida en el equipo (File o null); se sube al guardar, después del perfil.
-  const [fotoArchivo, setFotoArchivo] = useState(null)
 
   // Al abrir: si es CHEF, los perfiles públicos (el suyo se busca por userId).
   useEffect(() => {
@@ -127,83 +54,6 @@ function Perfil({ onSesionVencida }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorUsuario, errorCuenta, errorEscrituraChef])
 
-  // Handler de los campos de la presentación del chef; al corregir un campo limpia su error.
-  const handleChefChange = (event) => {
-    const { name, value } = event.target
-    setFormChef({ ...formChef, [name]: value })
-    if (erroresChef[name]) {
-      setErroresChef({ ...erroresChef, [name]: null })
-    }
-  }
-
-  // Elige la foto: si el formato o el tamaño no sirven, se avisa junto al campo y no se guarda.
-  const elegirFoto = (archivo) => {
-    if (archivo === undefined) {
-      return
-    }
-    if (!TIPOS_FOTO.includes(archivo.type) || archivo.size > MAX_BYTES_FOTO) {
-      setErroresChef({ ...erroresChef, foto: `No se agregó ${archivo.name}. Solo JPG, PNG o WEBP de hasta 5 MB.` })
-      return
-    }
-    setFotoArchivo(archivo)
-    setErroresChef({ ...erroresChef, foto: null })
-  }
-
-  // La presentación quedó guardada: el formulario vuelve a mostrar lo del store (con la fotoUrl nueva, si se subió).
-  const presentacionGuardada = (texto) => {
-    setGuardandoChef(false)
-    setFormChef(null)
-    setFotoArchivo(null)
-    dispatch(mostrarAviso({ texto, tipo: 'exito' }))
-  }
-
-  // Guarda la presentación: POST la primera vez y PUT (con el id del perfil) después; si hay foto elegida, la sube a
-  // continuación. Los errores quedan en el store y el slice actualiza la lista.
-  const handleChefSubmit = (event) => {
-    event.preventDefault()
-
-    const nuevosErrores = validarChef(formChef)
-    if (Object.keys(nuevosErrores).length > 0) {
-      setErroresChef(nuevosErrores)
-      return
-    }
-
-    const editando = perfilChef !== null
-    const texto = editando ? 'Guardaste tu presentación' : 'Creaste tu presentación'
-    const datos = {
-      especialidad: formChef.especialidad.trim(),
-      nacionalidad: formChef.nacionalidad.trim(),
-      fotoUrl: formChef.fotoUrl.trim(),
-      biografia: formChef.biografia.trim(),
-      descripcion: formChef.descripcion.trim(),
-    }
-
-    setGuardandoChef(true)
-    setOperacionChef('perfil')
-    // .then porque la foto necesita el id del perfil recién guardado.
-    dispatch(
-      editando ? updateChefProfile({ id: perfilChef.id, datos, token }) : createChefProfile({ datos, token }),
-    ).then((resultado) => {
-      if (resultado.error !== undefined) {
-        setGuardandoChef(false)
-        return
-      }
-      if (fotoArchivo === null) {
-        presentacionGuardada(texto)
-        return
-      }
-      // Si falla la subida, el perfil ya está en el store: al reintentar se edita y no se crea un duplicado.
-      setOperacionChef('foto')
-      dispatch(updateFotoChef({ id: resultado.payload.id, archivo: fotoArchivo, token })).then((subida) => {
-        if (subida.error !== undefined) {
-          setGuardandoChef(false)
-          return
-        }
-        presentacionGuardada(texto)
-      })
-    })
-  }
-
   return (
     <>
       <h1 className="font-display text-display-lg-mobile text-primary lg:text-[52px] lg:leading-[56px]">Mi perfil</h1>
@@ -222,20 +72,7 @@ function Perfil({ onSesionVencida }) {
           <>
             <DatosCuentaForm />
 
-            {miUsuario.role === 'CHEF' && (
-              <ChefProfileForm
-                datos={formChef}
-                errores={erroresChef}
-                error={mensajeChef(errorEscrituraChef, operacionChef)}
-                existe={perfilChef !== null}
-                guardando={guardandoChef}
-                foto={fotoArchivo}
-                onSelectFoto={elegirFoto}
-                onRemoveFoto={() => setFotoArchivo(null)}
-                onChange={handleChefChange}
-                onSubmit={handleChefSubmit}
-              />
-            )}
+            {miUsuario.role === 'CHEF' && <ChefProfileForm />}
 
             <PasswordForm />
           </>
