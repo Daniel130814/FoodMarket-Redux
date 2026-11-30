@@ -18,10 +18,7 @@ import { fetchPagos } from '../components/Redux/pagosSlice'
 import Alert from '../components/comunes/Alert'
 import {
   createUsuario,
-  fetchUsuarioById,
   fetchUsuarios,
-  updateRolUsuario,
-  updateUsuario,
 } from '../components/Redux/usuariosSlice'
 
 // Título del aviso y texto del 400 según la escritura de usuarios: el backend usa el mismo código para cosas distintas.
@@ -70,13 +67,6 @@ const validar = (datos) => ({
   ...(datos.password.length < 8 && { password: 'La contraseña tiene que tener al menos 8 caracteres.' }),
 })
 
-// Valida la edición (UserUpdateRequest): nombre, apellido y correo. Usuario, contraseña y rol no se editan acá.
-const validarEdicion = (datos) => ({
-  ...(datos.nombre.trim() === '' && { nombre: 'Escribí el nombre.' }),
-  ...(datos.apellido.trim() === '' && { apellido: 'Escribí el apellido.' }),
-  ...(!/\S+@\S+\.\S+/.test(datos.email.trim()) && { email: 'Escribí un correo válido.' }),
-})
-
 // Props: onSesionVencida (cierra la sesión ante un 401). El token sale del store.
 function Admin({ onSesionVencida }) {
   // Token del store (ruta privada).
@@ -97,10 +87,8 @@ function Admin({ onSesionVencida }) {
   // Los usuarios vienen del store; errorEscritura es el error de la última escritura (crear, editar o cambiar el rol).
   const {
     usuarios,
-    usuarioActual,
     loading: cargandoUsuarios,
     error: errorUsuarios,
-    loadingDetalle,
     errorDetalle,
     errorEscritura: errorUsuario,
   } = useSelector((state) => state.usuarios)
@@ -117,23 +105,8 @@ function Admin({ onSesionVencida }) {
   const [form, setForm] = useState(FORM_VACIO)
   const [erroresForm, setErroresForm] = useState({})
 
-  // Diálogo de detalle: id abierto (null = cerrado). El usuario sale del store, solo si es el del id abierto.
+  // Usuario abierto en el diálogo de detalle, o null si está cerrado.
   const [usuarioAbiertoId, setUsuarioAbiertoId] = useState(null)
-  const detalle = usuarioActual !== null && usuarioActual.id === usuarioAbiertoId ? usuarioActual : null
-  const cargandoDetalle = loadingDetalle || (detalle === null && errorDetalle === null)
-
-  // Edición del usuario: lo escrito (null si no se tocó nada: se muestra lo guardado) y errores por campo.
-  const [edicionUsuario, setFormEdicion] = useState(null)
-  const formEdicion = edicionUsuario ?? {
-    nombre: detalle?.nombre ?? '',
-    apellido: detalle?.apellido ?? '',
-    email: detalle?.email ?? '',
-  }
-  const [erroresEdicion, setErroresEdicion] = useState({})
-
-  // Cambio de rol (independiente de la edición): el elegido o, si no se tocó, el actual.
-  const [rolNuevo, setRolElegido] = useState(null)
-  const rolElegido = rolNuevo ?? detalle?.role ?? 'CLIENTE'
 
   // Al abrir: los pagos de todos los clientes.
   useEffect(() => {
@@ -178,13 +151,6 @@ function Admin({ onSesionVencida }) {
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorEscritura, errorBorradoResena])
-
-  // El usuario se pide cada vez que se abre su detalle.
-  useEffect(() => {
-    if (usuarioAbiertoId !== null) {
-      dispatch(fetchUsuarioById({ id: usuarioAbiertoId, token }))
-    }
-  }, [dispatch, usuarioAbiertoId, token])
 
   if (cargandoPagos || cargandoUsuarios) {
     return <LoadingState message="Cargando los pagos..." />
@@ -232,58 +198,6 @@ function Admin({ onSesionVencida }) {
     cerrarForm()
   }
 
-  // Abre el detalle: reinicia el diálogo y guarda el id (el efecto de arriba pide el usuario).
-  const abrirDetalle = (userId) => {
-    setFormEdicion(null)
-    setRolElegido(null)
-    setErroresEdicion({})
-    setUsuarioAbiertoId(userId)
-  }
-
-  const cerrarDetalle = () => setUsuarioAbiertoId(null)
-
-  // Handler de los inputs de la edición.
-  const handleEdicionChange = (event) => {
-    const { name, value } = event.target
-    setFormEdicion({ ...formEdicion, [name]: value })
-    if (erroresEdicion[name]) {
-      setErroresEdicion({ ...erroresEdicion, [name]: null })
-    }
-  }
-
-  // Guarda la edición: el slice reemplaza al usuario en la lista. El diálogo se cierra al instante.
-  const guardarEdicion = () => {
-    if (detalle === null) {
-      return
-    }
-
-    const errores = validarEdicion(formEdicion)
-    if (Object.keys(errores).length > 0) {
-      setErroresEdicion(errores)
-      return
-    }
-
-    const datos = {
-      nombre: formEdicion.nombre.trim(),
-      apellido: formEdicion.apellido.trim(),
-      email: formEdicion.email.trim(),
-    }
-    setOperacionUsuario('editar')
-    dispatch(updateUsuario({ id: detalle.id, datos, token }))
-    cerrarDetalle()
-  }
-
-  // Cambia el rol. El diálogo queda abierto: muestra el rol nuevo o el error (400 si un ADMIN se quita su propio rol,
-  // 409 si se saca CHEF a quien tiene platos o subpedidos sin terminar).
-  const cambiarRol = () => {
-    if (detalle === null || rolElegido === detalle.role) {
-      return
-    }
-
-    setOperacionUsuario('rol')
-    dispatch(updateRolUsuario({ id: detalle.id, role: rolElegido, token }))
-  }
-
   const pendientes = pagos.filter((pago) => pago.estado === 'PENDIENTE').length
 
   const pestanas = [
@@ -326,7 +240,7 @@ function Admin({ onSesionVencida }) {
               onCerrarForm={cerrarForm}
               onChange={handleFormChange}
               onCrear={crearUsuario}
-              onVerDetalle={abrirDetalle}
+              onVerDetalle={setUsuarioAbiertoId}
             />
           </>
         )}
@@ -340,23 +254,17 @@ function Admin({ onSesionVencida }) {
         </div>
       </div>
 
-      {/* Diálogo de detalle: se abre cuando usuarioAbiertoId deja de ser null; confirmar guarda con PUT */}
-      <UsuarioDetalleDialog
-        abierto={usuarioAbiertoId !== null}
-        detalle={detalle}
-        cargando={cargandoDetalle}
-        errorCarga={errorDetalle === null ? null : mensajeUsuario(errorDetalle, 'editar')}
-        etiquetasRol={ETIQUETAS_ROL}
-        form={formEdicion}
-        errores={erroresEdicion}
-        rolElegido={rolElegido}
-        errorRol={errorUsuario !== null && operacionUsuario === 'rol' ? mensajeUsuario(errorUsuario, 'rol') : null}
-        onChange={handleEdicionChange}
-        onRolChange={(event) => setRolElegido(event.target.value)}
-        onCambiarRol={cambiarRol}
-        onGuardar={guardarEdicion}
-        onCerrar={cerrarDetalle}
-      />
+      {/* El diálogo de detalle se monta solo con un usuario abierto */}
+      {usuarioAbiertoId !== null && (
+        <UsuarioDetalleDialog
+          usuarioId={usuarioAbiertoId}
+          etiquetasRol={ETIQUETAS_ROL}
+          errorCarga={errorDetalle === null ? null : mensajeUsuario(errorDetalle, 'editar')}
+          errorRol={errorUsuario !== null && operacionUsuario === 'rol' ? mensajeUsuario(errorUsuario, 'rol') : null}
+          onOperacion={setOperacionUsuario}
+          onCerrar={() => setUsuarioAbiertoId(null)}
+        />
+      )}
     </>
   )
 }
