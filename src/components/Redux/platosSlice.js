@@ -1,6 +1,17 @@
 // Platos en Redux (rutas públicas): la lista con filtros, el plato del detalle y el recomendado de la portada.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
+import { cancelarPedido, createPedido } from "./pedidosSlice";
+import {
+  createPlato,
+  deleteDescuento,
+  deletePlato,
+  updateDescuento,
+  updateEstadoPlato,
+  updatePlato,
+  updateStockPlato,
+  uploadImagenPlato,
+} from "./misPlatosSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -105,6 +116,38 @@ const platosSlice = createSlice({
       .addCase(fetchPlatosByChef.rejected, (state, action) => {
         state.loadingDelChef = false;
         state.errorDelChef = action.error.message;
+      })
+      // Estas acciones cambian el stock o lo que se ve en el catálogo: se borran los filtros guardados, así el próximo
+      // ingreso a Inicio o Catalogo vuelve a pedir la lista. Sin esto, el catálogo mostraría stock viejo.
+      .addCase(createPedido.fulfilled, (state) => {
+        state.filtros = null; // el checkout descuenta stock
+      })
+      .addCase(cancelarPedido.fulfilled, (state) => {
+        state.filtros = null; // cancelar repone stock
+      })
+      .addCase(updateStockPlato.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(updateEstadoPlato.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(updateDescuento.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(deleteDescuento.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(deletePlato.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(createPlato.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(updatePlato.fulfilled, (state) => {
+        state.filtros = null;
+      })
+      .addCase(uploadImagenPlato.fulfilled, (state) => {
+        state.filtros = null;
       })
       // No toca loading ni error de la lista. Sin pending: se conserva el recomendado anterior y la portada no parpadea.
       .addCase(fetchPlatoRecomendado.fulfilled, (state, action) => {
