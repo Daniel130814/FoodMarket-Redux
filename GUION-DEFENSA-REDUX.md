@@ -32,10 +32,11 @@ Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene 
 
 ## 3. Recorrido de un POST, PUT y DELETE (categorías, solo ADMIN)
 
+- **Dónde:** `CategoriasPanel` y `CategoriaEditDialog` se conectan al store, como `PostForm` y `EditPostForm`; `Admin` pide la lista.
 - **Crear:** el formulario hace `dispatch(createCategoria({ description, token }))` y se cierra al instante, sin `.then`, `await` ni `.unwrap()`. El backend devuelve solo la categoría creada y el reducer hace `state.categorias = [...state.categorias, action.payload]`. **Sin otro GET.**
 - **Editar:** `updateCategoria` devuelve la categoría editada; el reducer busca con `findIndex` por id y, si da distinto de `-1`, la reemplaza.
 - **Borrar:** `deleteCategoria` devuelve el id (el backend responde `data: null`); el reducer hace `filter`.
-- **Errores:** las escrituras no tocan `loading` (la lista no desaparece mientras se guarda). Su error va en `errorEscritura`; `Admin` lo traduce a un texto fijo según el código (409, 403, 404) y lo muestra en un `Alert`. El 409 cambia según la operación (nombre repetido o categoría asignada a un plato): la vista recuerda cuál fue la última en un `useState`. Un 401 lo detecta un efecto y cierra la sesión.
+- **Errores:** las escrituras no tocan `loading` (la lista no desaparece mientras se guarda). Su error va en `errorEscritura`; `CategoriasPanel` lo traduce a un texto fijo según el código (409, 403, 404) y lo muestra en un `Alert`. El 409 cambia según la operación (nombre repetido o categoría asignada a un plato): el panel recuerda cuál fue la última en un `useState`. Un 401 lo detecta un efecto de `Admin` y cierra la sesión.
 
 ## 3 bis. Recorrido de la cesta (solo CLIENTE)
 

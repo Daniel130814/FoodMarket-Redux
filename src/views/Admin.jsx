@@ -9,13 +9,11 @@ import CategoriasPanel from '../components/admin/CategoriasPanel'
 import PagosPanel from '../components/admin/PagosPanel'
 import UsuariosPanel from '../components/admin/UsuariosPanel'
 import UsuarioDetalleDialog from '../components/admin/UsuarioDetalleDialog'
-import CategoriaEditDialog from '../components/admin/CategoriaEditDialog'
 import ResenasPanel from '../components/admin/ResenasPanel'
-import Dialog from '../components/comunes/Dialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchResenas } from '../components/Redux/resenasSlice'
-import { fetchCategorias, createCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
+import { fetchCategorias } from '../components/Redux/categoriasSlice'
 import { fetchPagos } from '../components/Redux/pagosSlice'
 import Alert from '../components/comunes/Alert'
 import {
@@ -25,29 +23,6 @@ import {
   updateRolUsuario,
   updateUsuario,
 } from '../components/Redux/usuariosSlice'
-
-// Texto fijo para el error de una escritura de categorías (el mensaje de Axios termina en el código HTTP).
-// operacion ('guardar' o 'eliminar') hace falta porque el 409 significa algo distinto en cada una.
-const mensajeCategoria = (error, operacion) => {
-  if (error === null) {
-    return null
-  }
-  if (error.includes('409')) {
-    return operacion === 'eliminar'
-      ? 'La categoría está asignada a un plato.'
-      : 'Ya existe una categoría con ese nombre.'
-  }
-  if (error.includes('403')) {
-    return 'No tenés permisos para modificar categorías.'
-  }
-  if (error.includes('404')) {
-    return 'La categoría ya no existe.'
-  }
-  if (error.includes('Network')) {
-    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-  }
-  return 'No pudimos completar la operación.'
-}
 
 // Título del aviso y texto del 400 según la escritura de usuarios: el backend usa el mismo código para cosas distintas.
 const TEXTOS_USUARIO = {
@@ -132,21 +107,8 @@ function Admin({ onSesionVencida }) {
   // Última escritura de usuarios que se despachó: 'crear', 'editar' o 'rol'.
   const [operacionUsuario, setOperacionUsuario] = useState('crear')
 
-  // Las categorías vienen del store; errorEscritura es el error de la última escritura (crear, editar o eliminar).
+  // De las categorías, la vista usa la cantidad y el error de las escrituras (para el 401); el resto lo lee su panel.
   const { categorias, errorEscritura } = useSelector((state) => state.categorias)
-  // Última escritura de categorías que se despachó: 'guardar' (crear o editar) o 'eliminar'.
-  const [operacionCategoria, setOperacionCategoria] = useState('guardar')
-
-  // Formulario de categoría nueva: abierto, nombre y error junto al campo.
-  const [mostrarFormCategoria, setMostrarFormCategoria] = useState(false)
-  const [descripcionNueva, setDescripcionNueva] = useState('')
-  const [errorDescripcion, setErrorDescripcion] = useState(null)
-
-  // Categoría abierta en el diálogo de edición, o null si está cerrado.
-  const [categoriaEditando, setCategoriaEditando] = useState(null)
-
-  // Diálogo de confirmación para eliminar: la categoría elegida o null si está cerrado.
-  const [categoriaAEliminar, setCategoriaAEliminar] = useState(null)
 
   const [pestana, setPestana] = useState('pagos')
 
@@ -270,38 +232,6 @@ function Admin({ onSesionVencida }) {
     cerrarForm()
   }
 
-  const cerrarFormCategoria = () => {
-    setMostrarFormCategoria(false)
-    setDescripcionNueva('')
-    setErrorDescripcion(null)
-  }
-
-  const handleDescripcionChange = (event) => {
-    setDescripcionNueva(event.target.value)
-    setErrorDescripcion(null)
-  }
-
-  // Crea una categoría (POST /categories/createCategory): el slice la suma a la lista. El formulario se limpia al instante.
-  const crearCategoria = (event) => {
-    event.preventDefault()
-
-    if (descripcionNueva.trim() === '') {
-      setErrorDescripcion('Escribí el nombre de la categoría.')
-      return
-    }
-
-    setOperacionCategoria('guardar')
-    dispatch(createCategoria({ description: descripcionNueva.trim(), token }))
-    cerrarFormCategoria()
-  }
-
-  // Al confirmar: DELETE /categories/{id}: el slice la saca de la lista. El diálogo se cierra enseguida.
-  const eliminarCategoria = () => {
-    setOperacionCategoria('eliminar')
-    dispatch(deleteCategoria({ id: categoriaAEliminar.id, token }))
-    setCategoriaAEliminar(null)
-  }
-
   // Abre el detalle: reinicia el diálogo y guarda el id (el efecto de arriba pide el usuario).
   const abrirDetalle = (userId) => {
     setFormEdicion(null)
@@ -401,21 +331,9 @@ function Admin({ onSesionVencida }) {
           </>
         )}
 
-        {pestana === 'categorias' && (
-          <CategoriasPanel
-            categorias={categorias}
-            mostrarForm={mostrarFormCategoria}
-            descripcion={descripcionNueva}
-            errorDescripcion={errorDescripcion}
-            error={mensajeCategoria(errorEscritura, operacionCategoria)}
-            onAbrirForm={() => setMostrarFormCategoria(true)}
-            onCerrarForm={cerrarFormCategoria}
-            onDescripcionChange={handleDescripcionChange}
-            onCrear={crearCategoria}
-            onEditar={setCategoriaEditando}
-            onEliminar={setCategoriaAEliminar}
-          />
-        )}
+        <div hidden={pestana !== 'categorias'}>
+          <CategoriasPanel />
+        </div>
 
         <div hidden={pestana !== 'resenas'}>
           <ResenasPanel />
@@ -438,26 +356,6 @@ function Admin({ onSesionVencida }) {
         onCambiarRol={cambiarRol}
         onGuardar={guardarEdicion}
         onCerrar={cerrarDetalle}
-      />
-
-      {/* El diálogo de edición se monta solo con una categoría abierta */}
-      {categoriaEditando !== null && (
-        <CategoriaEditDialog
-          categoria={categoriaEditando}
-          onOperacion={setOperacionCategoria}
-          onCerrar={() => setCategoriaEditando(null)}
-        />
-      )}
-
-      {/* Diálogo de confirmación para eliminar una categoría; cerrado, el título va vacío */}
-      <Dialog
-        open={categoriaAEliminar !== null}
-        title={categoriaAEliminar === null ? '' : `¿Eliminar ${categoriaAEliminar.description}?`}
-        message="Si hay platos que usan esta categoría, no se puede eliminar."
-        confirmLabel="Eliminar"
-        cancelLabel="Cancelar"
-        onConfirm={eliminarCategoria}
-        onCancel={() => setCategoriaAEliminar(null)}
       />
     </>
   )
