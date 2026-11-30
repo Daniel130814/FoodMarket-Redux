@@ -62,9 +62,6 @@ function App() {
   // Aviso del Toast: null o { texto, tipo } con tipo 'exito' o 'error'.
   const { aviso } = useSelector((state) => state.avisos)
 
-  // Para las vistas que todavía reciben onAviso: se borra cuando todas despachen mostrarAviso.
-  const avisar = (texto, tipo = 'exito') => dispatch(mostrarAviso({ texto, tipo }))
-
   // Cierra la sesión por un 401 (token vencido) y manda a /ingreso, también desde una ruta pública.
   const sesionVencida = () => {
     dispatch(logout()) // carritoSlice escucha el logout y vacía la cesta
@@ -256,7 +253,6 @@ function App() {
                 <Checkout
                   onSesionVencida={sesionVencida}
                   onPedidoCreado={pedidoCreado}
-                  onAviso={avisar}
                 />
               )}
             />

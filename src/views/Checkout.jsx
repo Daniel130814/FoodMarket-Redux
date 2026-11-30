@@ -13,6 +13,7 @@ import ErrorState from '../components/comunes/ErrorState'
 import { createDomicilio, fetchDomicilios } from '../components/Redux/domiciliosSlice'
 import { createPedido } from '../components/Redux/pedidosSlice'
 import { createPago } from '../components/Redux/pagosSlice'
+import { mostrarAviso } from '../components/Redux/avisosSlice'
 
 // Texto fijo para el error al guardar un domicilio (el mensaje de Axios termina en el código HTTP).
 const mensajeDomicilio = (error) => {
@@ -76,9 +77,8 @@ const FORM_VACIO = {
 // Campos obligatorios para la API; los demás son opcionales.
 const CAMPOS_OBLIGATORIOS = ['calle', 'numero', 'ciudad', 'provincia', 'codigoPostal']
 
-// Props: onSesionVencida (401), onPedidoCreado (App vacía la cesta del store), onAviso (Toast).
-// El token y la cesta salen del store.
-function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
+// Props: onSesionVencida (401), onPedidoCreado (App vacía la cesta del store). El token y la cesta salen del store.
+function Checkout({ onSesionVencida, onPedidoCreado }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
   const navigate = useNavigate()
@@ -205,7 +205,8 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
       onPedidoCreado()
       dispatch(createPago({ medioPago, pedidoId: pedido.id, token })).then((pago) => {
         if (pago.error === undefined) {
-          onAviso(`Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`)
+          const texto = `Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`
+          dispatch(mostrarAviso({ texto, tipo: 'exito' }))
           navigate('/pedidos')
           return
         }
@@ -213,7 +214,8 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
         if (pago.error.message.includes('401')) {
           return
         }
-        onAviso(`Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajePago(pago.error.message)} Podés pagarlo desde Mis pedidos.`, 'error')
+        const texto = `Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajePago(pago.error.message)} Podés pagarlo desde Mis pedidos.`
+        dispatch(mostrarAviso({ texto, tipo: 'error' }))
         navigate('/pedidos')
       })
     })
