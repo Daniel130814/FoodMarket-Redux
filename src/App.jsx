@@ -13,6 +13,7 @@ import PerfilChef from './views/PerfilChef'
 import Carrito from './views/Carrito'
 import Checkout from './views/Checkout'
 import MisPedidos from './views/MisPedidos'
+import EstadoPago from './views/EstadoPago'
 import MisPublicaciones from './views/MisPublicaciones'
 import PublicarPlato from './views/PublicarPlato'
 import Ingreso from './views/Ingreso'
@@ -153,7 +154,6 @@ function App() {
   // Checkout ya creó el pedido y el backend vació la cesta: se limpia la copia del store.
   const pedidoCreado = () => {
     dispatch(carritoVaciado())
-    avisar('Pedido confirmado')
   }
 
   // Carga la cesta cuando se inicia la sesión. Solo el CLIENTE tiene cesta.
@@ -269,6 +269,10 @@ function App() {
                 ['CLIENTE'],
                 <MisPedidos onSesionVencida={sesionVencida} onAviso={avisar} onVolverAPedir={volverAPedir} />
               )}
+            />
+            <Route
+              path="/pedidos/pago/:pagoId"
+              element={protegida(['CLIENTE'], <EstadoPago onSesionVencida={sesionVencida} />)}
             />
 
             {/* CHEF */}

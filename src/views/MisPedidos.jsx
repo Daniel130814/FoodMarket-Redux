@@ -1,6 +1,7 @@
 // Mis pedidos (/pedidos, CLIENTE): pedidos en curso y anteriores; permite cancelar los pendientes, pagar y reseñar.
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
+import { useNavigate } from 'react-router-dom'
 import PedidosLista from '../components/pedidos/PedidosLista'
 import Tabs from '../components/comunes/Tabs'
 import Dialog from '../components/comunes/Dialog'
@@ -53,7 +54,8 @@ const PASOS_SEGUIMIENTO = ORDEN_ESTADOS.map((estado) => ({ estado, etiqueta: ETI
 // a la cesta). El token sale del store.
 function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
   // Token del store (ruta privada).
-  const token = useSelector((state) => state.auth.token)
+  const { token, user } = useSelector((state) => state.auth)
+  const navigate = useNavigate()
   const [pedidos, setPedidos] = useState([])
 
   // Un pedido puede tener varios pagos (uno rechazado y un reintento).
@@ -67,9 +69,9 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
   // Diálogo de cancelación: id del pedido, o null si está cerrado.
   const [pedidoACancelarId, setPedidoACancelarId] = useState(null)
 
-  // Diálogo de pago: id del pedido (null = cerrado) y medio de pago elegido.
+  // Diálogo de pago: id del pedido (null = cerrado) y envío en curso.
   const [pedidoAPagarId, setPedidoAPagarId] = useState(null)
-  const [medioPago, setMedioPago] = useState('TARJETA_CREDITO')
+  const [enviandoPago, setEnviandoPago] = useState(false)
 
   // Diálogo de reseña: plato a reseñar (null = cerrado), calificación y comentario.
   const [platoAResenar, setPlatoAResenar] = useState(null)
@@ -151,16 +153,13 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
       })
   }
 
-  const abrirPago = (pedidoId) => {
-    setMedioPago('TARJETA_CREDITO')
-    setPedidoAPagarId(pedidoId)
-  }
-
-  // Paga un pedido (POST /pagos/createPago): el monto lo fija el servidor y el pago nace PENDIENTE hasta que lo
-  // apruebe un ADMIN. El diálogo se cierra enseguida para que un segundo clic no cree un pago duplicado.
-  const confirmarPago = () => {
+  // Registra otro intento de pago y muestra el estado que devuelve la API.
+  const confirmarPago = (datosPago) => {
+    if (enviandoPago || pedidoAPagarId === null) {
+      return
+    }
     const pedidoId = pedidoAPagarId
-    setPedidoAPagarId(null)
+    setEnviandoPago(true)
 
     fetch(`${API_URL}/pagos/createPago`, {
       method: 'POST',
@@ -168,12 +167,13 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`, // ruta privada
       },
-      body: JSON.stringify({ medioPago, pedidoId }),
+      body: JSON.stringify({ ...datosPago, pedidoId }),
     })
       .then(leerRespuesta)
       .then((creado) => {
         setPagos((actuales) => [...actuales, creado])
-        onAviso(`Registramos tu pago del pedido n.º ${pedidoId}. Falta que lo aprueben.`)
+        setPedidoAPagarId(null)
+        navigate(`/pedidos/pago/${creado.id}`, { state: { pago: creado, userId: user.userId } })
       })
       .catch((fallo) => {
         if (fallo.status === 401) {
@@ -182,6 +182,7 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
         }
         onAviso(mensajeDe(fallo), 'error')
       })
+      .finally(() => setEnviandoPago(false))
   }
 
   const abrirResena = (detalle) => {
@@ -255,7 +256,7 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
           getPayment={ultimoPago}
           reviewedPlatoIds={platosResenados}
           onCancel={setPedidoACancelarId}
-          onPay={abrirPago}
+          onPay={setPedidoAPagarId}
           onReview={abrirResena}
           onReorder={onVolverAPedir}
         />
@@ -291,10 +292,13 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
 
       <PagoDialog
         pedidoId={pedidoAPagarId}
-        medioPago={medioPago}
-        onMedioPagoChange={(event) => setMedioPago(event.target.value)}
+        enviando={enviandoPago}
         onConfirm={confirmarPago}
-        onCancel={() => setPedidoAPagarId(null)}
+        onCancel={() => {
+          if (!enviandoPago) {
+            setPedidoAPagarId(null)
+          }
+        }}
       />
     </>
   )

@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import DomicilioPicker from '../components/cesta/DomicilioPicker'
 import DomicilioForm from '../components/cesta/DomicilioForm'
 import OrderSummary from '../components/cesta/OrderSummary'
-import MedioPagoSelect from '../components/pedidos/MedioPagoSelect'
+import PagoForm from '../components/pedidos/PagoForm'
 import EmptyState from '../components/comunes/EmptyState'
 import Alert from '../components/comunes/Alert'
 import LoadingState from '../components/comunes/LoadingState'
@@ -48,7 +48,7 @@ const CAMPOS_OBLIGATORIOS = ['calle', 'numero', 'ciudad', 'provincia', 'codigoPo
 // El token y la cesta salen del store.
 function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   // Token del store (ruta privada).
-  const token = useSelector((state) => state.auth.token)
+  const { token, user } = useSelector((state) => state.auth)
   const navigate = useNavigate()
   const { carrito, loading: cargandoCarrito } = useSelector((state) => state.carrito)
   const { items, totalEstimado } = carrito
@@ -62,9 +62,6 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   const [errorDomicilio, setErrorDomicilio] = useState(null)
 
   const [domicilioElegidoId, setDomicilioElegidoId] = useState(null)
-
-  // Medio de pago elegido (solo el medio: no se guardan datos de tarjeta).
-  const [medioPago, setMedioPago] = useState('TARJETA_CREDITO')
 
   // Formulario de domicilio nuevo: abierto, datos y errores por campo.
   const [mostrarForm, setMostrarForm] = useState(false)
@@ -102,6 +99,9 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
   }
 
   if (items.length === 0) {
+    if (confirmando) {
+      return <LoadingState message="Registrando el pago..." />
+    }
     return (
       <EmptyState
         title="Tu cesta está vacía"
@@ -178,10 +178,11 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
     setErroresForm({})
   }
 
-  // Confirma el pedido (POST /carrito/checkout): el backend valida y descuenta el stock, arma un subpedido por chef
-  // y vacía la cesta del servidor. Con el pedido creado registra el pago (POST /pagos/createPago): queda PENDIENTE
-  // hasta que lo apruebe un ADMIN. Si el pago falla, el pedido ya existe y se puede pagar desde Mis pedidos.
-  const confirmar = () => {
+  // Crea el pedido y registra el pago. Si el pago falla, se puede reintentar desde Mis pedidos.
+  const confirmar = (datosPago) => {
+    if (confirmando || domicilioElegidoId === null) {
+      return
+    }
     setConfirmando(true)
     setConflictos([])
 
@@ -195,19 +196,18 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
     })
       .then(leerRespuesta)
       .then((pedido) => {
-        onPedidoCreado(pedido)
+        onPedidoCreado()
         return fetch(`${API_URL}/pagos/createPago`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`, // ruta privada
           },
-          body: JSON.stringify({ medioPago, pedidoId: pedido.id }),
+          body: JSON.stringify({ ...datosPago, pedidoId: pedido.id }),
         })
           .then(leerRespuesta)
-          .then(() => {
-            onAviso(`Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`)
-            navigate('/pedidos')
+          .then((pago) => {
+            navigate(`/pedidos/pago/${pago.id}`, { replace: true, state: { pago, userId: user.userId } })
           })
           .catch((fallo) => {
             if (fallo.status === 401) {
@@ -215,7 +215,7 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
               return
             }
             onAviso(`Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajeDe(fallo)} Podés pagarlo desde Mis pedidos.`, 'error')
-            navigate('/pedidos')
+            navigate('/pedidos', { replace: true })
           })
       })
       .catch((fallo) => {
@@ -274,19 +274,16 @@ function Checkout({ onSesionVencida, onPedidoCreado, onAviso }) {
           )}
 
           <section className="mt-10 max-w-md" aria-labelledby="h-pago">
-            <h2 id="h-pago" className="font-display text-headline-sm text-primary">Pago</h2>
-            <p className="mb-3 mt-1 text-body-sm text-on-surface-variant">
-              Elegí cómo vas a pagar. Registramos el pago con el pedido y queda pendiente hasta que lo aprueben.
-            </p>
-            <MedioPagoSelect value={medioPago} onChange={(event) => setMedioPago(event.target.value)} />
+            <h2 id="h-pago" className="mb-4 font-display text-headline-sm text-primary">Pago</h2>
+            <PagoForm formId="pago-checkout" disabled={confirmando} onSubmit={confirmar} />
           </section>
         </div>
         <div className="lg:col-span-4">
           <OrderSummary
             units={unidades}
             subtotal={totalEstimado}
-            onConfirm={confirmar}
-            buttonLabel="Confirmar y pagar"
+            formId="pago-checkout"
+            buttonLabel={confirmando ? 'Confirmando...' : 'Confirmar y pagar'}
             disabled={domicilioElegidoId === null || confirmando}
           />
         </div>

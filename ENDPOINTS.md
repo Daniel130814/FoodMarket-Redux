@@ -443,7 +443,9 @@ No existe `CANCELADO` como destino válido por este endpoint. `data:null` en lis
 | `POST /pagos/createPago`       | CLIENTE                                           |
 | `PATCH /pagos/{pagoId}/estado` | **solo ADMIN**                                    |
 
-Body `POST`: `{ "medioPago": "TARJETA_CREDITO", "pedidoId": 30 }` (ambos `@NotNull`). Body `PATCH`: `{ "estado": "APROBADO" }` (`@NotNull`).
+Para crédito o débito, el `POST` recibe `{ "medioPago": "TARJETA_CREDITO", "pedidoId": 30, "confirmarTarjeta": true }`.
+Para transferencia o efectivo, recibe `{ "medioPago": "TRANSFERENCIA", "pedidoId": 30 }`.
+El `PATCH` de un administrador recibe `{ "estado": "APROBADO" }`.
 Respuesta `PagoResponse`:
 
 ```json
@@ -451,7 +453,7 @@ Respuesta `PagoResponse`:
   "id": 9,
   "pedidoId": 30,
   "monto": 9000.0,
-  "medioPago": "TARJETA_CREDITO",
+  "medioPago": "TRANSFERENCIA",
   "estado": "PENDIENTE",
   "fechaCreacion": "2026-10-19T14:31:00",
   "fechaPago": null
@@ -460,8 +462,9 @@ Respuesta `PagoResponse`:
 
 Reglas:
 
-- `monto` = `precioFinal` del pedido (lo fija el servidor). El pago nace `PENDIENTE`.
-- **No hay pasarela de pago ni confirmación por parte del cliente**: aprobar/rechazar lo hace un ADMIN con `PATCH`. Al aprobar, el pedido y sus subpedidos `PENDIENTE` pasan a `CONFIRMADO`. Mientras nadie apruebe, los chefs no pueden avanzar el pedido.
+- El servidor toma el `monto` de `precioFinal` del pedido. Crédito y débito se aprueban al registrar la confirmación simulada. El formulario usa datos ficticios y solo envía la confirmación con el medio y el ID del pedido.
+- Transferencia y efectivo quedan `PENDIENTE` hasta que un ADMIN los apruebe o rechace. Al aprobar, el pedido y sus subpedidos `PENDIENTE` pasan a `CONFIRMADO`.
+- La pantalla de pago toma el estado de la respuesta al `POST`. El botón «Consultar estado» solicita `GET /pagos/{pagoId}`.
 - Transiciones de pago: `PENDIENTE→APROBADO|RECHAZADO`, `APROBADO→REEMBOLSADO`; el resto 409.
 - Errores: 409 `"No se puede registrar un pago para una orden cancelada"`; 409 `"La orden ya posee un pago aprobado"`; 400 `"Los intentos de pago para esta orden estan bloqueados"` (tras 5 pagos rechazados el pedido queda con `pagoBloqueado: true`); 403 si el pedido es de otro cliente; 404 pedido/pago inexistente.
 
