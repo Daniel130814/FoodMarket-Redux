@@ -20,6 +20,7 @@
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
 | `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`), `visible` e `id` | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
+| `favoritos` | `favoritos` (los platos guardados por el cliente) | `fetchFavoritos`, `addFavorito`, `deleteFavorito` |
 
 Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT. `misPlatos` está aparte de `platos` porque es otra funcionalidad (gestionar publicaciones, con token y escrituras) y no la lectura del catálogo.
 
