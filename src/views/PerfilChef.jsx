@@ -9,7 +9,7 @@ import EmptyState from '../components/comunes/EmptyState'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchPlatos } from '../components/Redux/platosSlice'
-import { fetchResenasByChef } from '../components/Redux/resenasSlice'
+import { fetchResenas, fetchResenasByChef } from '../components/Redux/resenasSlice'
 import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
 
 // Props: onAdd (agregar a la cesta, lo resuelve App; solo se reenvía a cada PlatoCard).
@@ -24,7 +24,7 @@ function PerfilChef({ onAdd }) {
   // Los platos, las reseñas y los perfiles de chef vienen del store.
   const dispatch = useDispatch()
   const { platos, loading: cargandoPlatos, error: errorPlatos } = useSelector((state) => state.platos)
-  const { resenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
+  const { resenasDelChef: resenas, loadingChef: cargandoResenas, errorChef: errorResenas } = useSelector((state) => state.resenas)
   const { chefProfiles, loading: cargandoPerfiles, error: errorPerfiles } = useSelector((state) => state.chefProfiles)
 
   // La presentación de este chef, o null si no la cargó.
@@ -35,6 +35,7 @@ function PerfilChef({ onAdd }) {
     if (idValido) {
       dispatch(fetchPlatos({ chefId }))
       dispatch(fetchResenasByChef(chefId))
+      dispatch(fetchResenas()) // todas: las estrellas de cada tarjeta (PlatoRating)
       dispatch(fetchChefProfiles())
     }
   }, [dispatch, chefId, idValido])

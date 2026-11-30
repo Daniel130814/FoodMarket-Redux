@@ -1,4 +1,4 @@
-// Reseñas en Redux: GET públicos (las de un plato, las de un chef y todas) y las escrituras (crear y eliminar).
+// Reseñas en Redux: GET públicos (todas, las de un plato y las de un chef, cada uno en su array) y las escrituras.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
 
@@ -58,34 +58,45 @@ export const deleteResena = createAsyncThunk(
 
 const resenasSlice = createSlice({
   name: "resenas",
-  // errorEscritura es aparte de error: un borrado fallido no debe hacer desaparecer la lista.
-  initialState: { resenas: [], loading: false, error: null, errorEscritura: null },
+  initialState: {
+    resenas: [], // todas
+    resenasDelPlato: [],
+    resenasDelChef: [],
+    loading: false,
+    error: null,
+    // El perfil del chef pide dos listas a la vez: la suya lleva carga y error propios.
+    loadingChef: false,
+    errorChef: null,
+    errorEscritura: null, // aparte de error: un borrado fallido no debe hacer desaparecer la lista
+  },
   reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchResenasByPlato.pending, (state) => {
         state.loading = true;
         state.error = null;
+        state.resenasDelPlato = []; // evita mostrar las del plato anterior
       })
       .addCase(fetchResenasByPlato.fulfilled, (state, action) => {
         state.loading = false;
-        state.resenas = action.payload;
+        state.resenasDelPlato = action.payload;
       })
       .addCase(fetchResenasByPlato.rejected, (state, action) => {
         state.loading = false;
         state.error = action.error.message;
       })
       .addCase(fetchResenasByChef.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+        state.loadingChef = true;
+        state.errorChef = null;
+        state.resenasDelChef = []; // evita mostrar las del chef anterior
       })
       .addCase(fetchResenasByChef.fulfilled, (state, action) => {
-        state.loading = false;
-        state.resenas = action.payload;
+        state.loadingChef = false;
+        state.resenasDelChef = action.payload;
       })
       .addCase(fetchResenasByChef.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.error.message;
+        state.loadingChef = false;
+        state.errorChef = action.error.message;
       })
       .addCase(fetchResenas.pending, (state) => {
         state.loading = true;
@@ -112,9 +123,11 @@ const resenasSlice = createSlice({
       .addCase(deleteResena.pending, (state) => {
         state.errorEscritura = null;
       })
-      // Se saca la reseña sin volver a pedirlas.
+      // Se saca la reseña de las tres listas, sin volver a pedirlas.
       .addCase(deleteResena.fulfilled, (state, action) => {
         state.resenas = state.resenas.filter((resena) => resena.id !== action.payload);
+        state.resenasDelPlato = state.resenasDelPlato.filter((resena) => resena.id !== action.payload);
+        state.resenasDelChef = state.resenasDelChef.filter((resena) => resena.id !== action.payload);
       })
       .addCase(deleteResena.rejected, (state, action) => {
         state.errorEscritura = action.error.message;
