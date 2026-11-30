@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useParams, useNavigate } from 'react-router-dom'
 import Button from '../components/comunes/Button'
+import BotonFavorito from '../components/platos/BotonFavorito'
 import EmptyState from '../components/comunes/EmptyState'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
@@ -166,13 +167,14 @@ function DetallePlato({ onAdd, onSesionVencida }) {
           </div>
         )}
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Button
             disabled={agotado}
             onClick={() => onAdd(plato, cantidad)}
           >
             {agotado ? 'Agotado' : `Agregar a la cesta · ${formatear(total)}`}
           </Button>
+          <BotonFavorito plato={plato} />
         </div>
       </div>
     </div>

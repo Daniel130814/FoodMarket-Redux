@@ -620,8 +620,8 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
 
 - [ ] **27 Favoritos de Martín (30/11)**, en la rama `favoritos-redux` (sale de `main`), a partir del pull request n.º 3 y adaptado a estas reglas. Excepción aprobada por Daniel a "nada nuevo después del 27/11":
   - [x] 27.1 `favoritosSlice` (`fetchFavoritos`, `addFavorito` y `deleteFavorito`) en el store como `favoritos`, todavía sin usar. Sin `solicitudId`, `guardando` ni `cargados` de la versión original: queda con la forma de los demás slices.
-  - [ ] 27.2 `BotonFavorito` en las tarjetas y el detalle.
-  - [ ] 27.3 Vista `Favoritos` (`/favoritos`), enlace del `Header` y 401.
+  - [x] 27.2 `BotonFavorito` (conectado al store) en las tarjetas y el detalle. `App` carga los favoritos al iniciar sesión como CLIENTE (igual que la cesta), avisa los errores de guardar o quitar y cierra la sesión ante un 401 (suma un `eslint-disable`, decisión #10: son 14).
+  - [ ] 27.3 Vista `Favoritos` (`/favoritos`) y enlace del `Header`.
   - [ ] 27.4 Documentación y prueba con el backend real.
 
 **`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.

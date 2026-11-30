@@ -33,6 +33,7 @@ import {
   updateItemCarrito,
 } from './components/Redux/carritoSlice'
 import { cerrarAviso, mostrarAviso } from './components/Redux/avisosSlice'
+import { fetchFavoritos } from './components/Redux/favoritosSlice'
 
 // Milisegundos que dura un aviso antes de cerrarse solo.
 const DURACION_AVISO = 5000
@@ -53,6 +54,23 @@ const mensajeCarrito = (mensaje) => {
     return 'Ese plato ya no está en la cesta o dejó de existir.'
   }
   return 'No pudimos actualizar tu cesta. Intentá de nuevo.'
+}
+
+// Igual que en la cesta: se traduce por el código del final del mensaje.
+const mensajeFavoritos = (mensaje) => {
+  if (mensaje === 'Network Error') {
+    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
+  }
+  if (mensaje.includes('409')) {
+    return 'El plato ya está en tus favoritos.'
+  }
+  if (mensaje.includes('404')) {
+    return 'El plato dejó de estar disponible o ya no está en tus favoritos.'
+  }
+  if (mensaje.includes('403')) {
+    return 'No tenés permisos para modificar favoritos.'
+  }
+  return 'No pudimos actualizar tus favoritos. Intentá de nuevo.'
 }
 
 function App() {
@@ -187,6 +205,29 @@ function App() {
     // navigate queda afuera: cambia en cada navegación y se volvería a pedir la cesta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token, dispatch])
+
+  // Los favoritos se cargan al iniciar sesión, como la cesta: los corazones están en varias vistas.
+  useEffect(() => {
+    if (user === null || user.role !== 'CLIENTE') {
+      return
+    }
+    dispatch(fetchFavoritos({ token }))
+  }, [user, token, dispatch])
+
+  const { error: errorFavoritos, errorEscritura: errorEscrituraFavoritos } = useSelector((state) => state.favoritos)
+
+  // Un 401 al pedir o cambiar favoritos cierra la sesión; si falla guardar o quitar, se avisa.
+  useEffect(() => {
+    if ([errorFavoritos, errorEscrituraFavoritos].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
+      sesionVencida()
+      return
+    }
+    if (errorEscrituraFavoritos !== null) {
+      dispatch(mostrarAviso({ texto: mensajeFavoritos(errorEscrituraFavoritos), tipo: 'error' }))
+    }
+    // sesionVencida queda afuera de las dependencias: se crea de nuevo en cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorFavoritos, errorEscrituraFavoritos])
 
   // "Salir": cierra la sesión y va al inicio (sin el navigate, RutaProtegida lo mandaría a /ingreso).
   const salir = () => {
