@@ -158,32 +158,6 @@ export const uploadImagenPlato = createAsyncThunk(
   },
 );
 
-// Reemplaza en misPlatos el plato que devolvió el backend (sirve para todos los cambios).
-const reemplazarMiPlato = (state, action) => {
-  const index = state.misPlatos.findIndex(
-    (plato) => plato.id === action.payload.id,
-  );
-  if (index !== -1) {
-    state.misPlatos[index] = action.payload;
-  }
-};
-
-// Una escritura no toca loading: solo limpia o guarda errorEscritura.
-const limpiarErrorEscritura = (state) => {
-  state.errorEscritura = null;
-};
-const guardarErrorEscritura = (state, action) => {
-  state.errorEscritura = action.error.message;
-};
-
-// Lo que es del chef se vacía al cerrar sesión y otra vez al ingresar (un pedido tardío pudo dejar un 401 viejo).
-const vaciarLoDelChef = (state) => {
-  state.misPlatos = [];
-  state.platoPropio = null;
-  state.error = null;
-  state.errorEscritura = null;
-};
-
 const platosSlice = createSlice({
   name: "platos",
   initialState: {
@@ -245,19 +219,66 @@ const platosSlice = createSlice({
         state.loading = false;
         state.error = action.error.message;
       })
-      .addCase(updateStockPlato.pending, limpiarErrorEscritura)
-      .addCase(updateStockPlato.fulfilled, reemplazarMiPlato)
-      .addCase(updateStockPlato.rejected, guardarErrorEscritura)
-      .addCase(updateEstadoPlato.pending, limpiarErrorEscritura)
-      .addCase(updateEstadoPlato.fulfilled, reemplazarMiPlato)
-      .addCase(updateEstadoPlato.rejected, guardarErrorEscritura)
-      .addCase(updateDescuento.pending, limpiarErrorEscritura)
-      .addCase(updateDescuento.fulfilled, reemplazarMiPlato)
-      .addCase(updateDescuento.rejected, guardarErrorEscritura)
-      .addCase(deleteDescuento.pending, limpiarErrorEscritura)
-      .addCase(deleteDescuento.fulfilled, reemplazarMiPlato)
-      .addCase(deleteDescuento.rejected, guardarErrorEscritura)
-      .addCase(deletePlato.pending, limpiarErrorEscritura)
+      // Las escrituras no tocan loading: si no, la lista desaparece mientras se guarda.
+      .addCase(updateStockPlato.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(updateStockPlato.fulfilled, (state, action) => {
+        const index = state.misPlatos.findIndex(
+          (plato) => plato.id === action.payload.id,
+        );
+        if (index !== -1) {
+          state.misPlatos[index] = action.payload;
+        }
+      })
+      .addCase(updateStockPlato.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
+      .addCase(updateEstadoPlato.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(updateEstadoPlato.fulfilled, (state, action) => {
+        const index = state.misPlatos.findIndex(
+          (plato) => plato.id === action.payload.id,
+        );
+        if (index !== -1) {
+          state.misPlatos[index] = action.payload;
+        }
+      })
+      .addCase(updateEstadoPlato.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
+      .addCase(updateDescuento.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(updateDescuento.fulfilled, (state, action) => {
+        const index = state.misPlatos.findIndex(
+          (plato) => plato.id === action.payload.id,
+        );
+        if (index !== -1) {
+          state.misPlatos[index] = action.payload;
+        }
+      })
+      .addCase(updateDescuento.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
+      .addCase(deleteDescuento.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(deleteDescuento.fulfilled, (state, action) => {
+        const index = state.misPlatos.findIndex(
+          (plato) => plato.id === action.payload.id,
+        );
+        if (index !== -1) {
+          state.misPlatos[index] = action.payload;
+        }
+      })
+      .addCase(deleteDescuento.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
+      .addCase(deletePlato.pending, (state) => {
+        state.errorEscritura = null;
+      })
       .addCase(deletePlato.fulfilled, (state, action) => {
         const { id, pausado } = action.payload;
         if (!pausado) {
@@ -269,7 +290,9 @@ const platosSlice = createSlice({
           state.misPlatos[index].estado = "PAUSADO";
         }
       })
-      .addCase(deletePlato.rejected, guardarErrorEscritura)
+      .addCase(deletePlato.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
       .addCase(fetchPlatoPropio.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -284,21 +307,63 @@ const platosSlice = createSlice({
         state.loading = false;
         state.error = action.error.message;
       })
-      .addCase(createPlato.pending, limpiarErrorEscritura)
+      .addCase(createPlato.pending, (state) => {
+        state.errorEscritura = null;
+      })
       .addCase(createPlato.fulfilled, (state, action) => {
         state.misPlatos = [...state.misPlatos, action.payload];
       })
-      .addCase(createPlato.rejected, guardarErrorEscritura)
+      .addCase(createPlato.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
       // No tocan platoPropio: si falla un paso, el formulario sigue como estaba y reintentar no duplica fotos.
-      .addCase(updatePlato.pending, limpiarErrorEscritura)
-      .addCase(updatePlato.fulfilled, reemplazarMiPlato)
-      .addCase(updatePlato.rejected, guardarErrorEscritura)
-      .addCase(uploadImagenPlato.pending, limpiarErrorEscritura)
-      .addCase(uploadImagenPlato.fulfilled, reemplazarMiPlato)
-      .addCase(uploadImagenPlato.rejected, guardarErrorEscritura)
-      .addCase(logout, vaciarLoDelChef)
-      .addCase(login.fulfilled, vaciarLoDelChef)
-      .addCase(register.fulfilled, vaciarLoDelChef);
+      .addCase(updatePlato.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(updatePlato.fulfilled, (state, action) => {
+        const index = state.misPlatos.findIndex(
+          (plato) => plato.id === action.payload.id,
+        );
+        if (index !== -1) {
+          state.misPlatos[index] = action.payload;
+        }
+      })
+      .addCase(updatePlato.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
+      .addCase(uploadImagenPlato.pending, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(uploadImagenPlato.fulfilled, (state, action) => {
+        const index = state.misPlatos.findIndex(
+          (plato) => plato.id === action.payload.id,
+        );
+        if (index !== -1) {
+          state.misPlatos[index] = action.payload;
+        }
+      })
+      .addCase(uploadImagenPlato.rejected, (state, action) => {
+        state.errorEscritura = action.error.message;
+      })
+      // Lo del chef se vacía al cerrar sesión y otra vez al ingresar (un pedido tardío pudo dejar un 401 viejo).
+      .addCase(logout, (state) => {
+        state.misPlatos = [];
+        state.platoPropio = null;
+        state.error = null;
+        state.errorEscritura = null;
+      })
+      .addCase(login.fulfilled, (state) => {
+        state.misPlatos = [];
+        state.platoPropio = null;
+        state.error = null;
+        state.errorEscritura = null;
+      })
+      .addCase(register.fulfilled, (state) => {
+        state.misPlatos = [];
+        state.platoPropio = null;
+        state.error = null;
+        state.errorEscritura = null;
+      });
   },
 });
 
