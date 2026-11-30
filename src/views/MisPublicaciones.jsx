@@ -14,7 +14,7 @@ import {
   updateDescuento,
   updateEstadoPlato,
   updateStockPlato,
-} from '../components/Redux/platosSlice'
+} from '../components/Redux/misPlatosSlice'
 
 // El backend responde 400 por motivos distintos según el cambio.
 const TEXTOS_400 = {
@@ -48,7 +48,7 @@ function MisPublicaciones({ onSesionVencida }) {
 
   // Las publicaciones vienen del store; errorEscritura es el error del último cambio.
   const dispatch = useDispatch()
-  const { misPlatos: platos, loading: cargando, error, errorEscritura } = useSelector((state) => state.platos)
+  const { misPlatos: platos, loading: cargando, error, errorEscritura } = useSelector((state) => state.misPlatos)
   // Último cambio que se despachó: 'stock', 'estado', 'descuento' o 'eliminar'.
   const [operacion, setOperacion] = useState('stock')
 

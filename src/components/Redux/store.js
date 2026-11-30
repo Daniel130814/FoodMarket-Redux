@@ -2,6 +2,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "./authSlice";
 import platosReducer from "./platosSlice";
+import misPlatosReducer from "./misPlatosSlice";
 import categoriasReducer from "./categoriasSlice";
 import ingredientesReducer from "./ingredientesSlice";
 import resenasReducer from "./resenasSlice";
@@ -17,6 +18,7 @@ export const store = configureStore({
   reducer: {
     auth: authReducer,
     platos: platosReducer,
+    misPlatos: misPlatosReducer,
     categorias: categoriasReducer,
     ingredientes: ingredientesReducer,
     resenas: resenasReducer,

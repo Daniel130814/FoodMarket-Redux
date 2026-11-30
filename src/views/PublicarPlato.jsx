@@ -13,7 +13,7 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchCategorias } from '../components/Redux/categoriasSlice'
 import { fetchIngredientes } from '../components/Redux/ingredientesSlice'
-import { createPlato, fetchPlatoPropio, updatePlato, uploadImagenPlato } from '../components/Redux/platosSlice'
+import { createPlato, fetchPlatoPropio, updatePlato, uploadImagenPlato } from '../components/Redux/misPlatosSlice'
 
 // Texto fijo para el error al guardar (el mensaje de Axios termina en el código HTTP). paso: 'plato' (el primer
 // guardado) o 'imagenes' (subir las fotos y publicar, con el plato ya guardado).
@@ -106,7 +106,7 @@ function PublicarPlato({ onSesionVencida, onAviso }) {
   const editando = id !== undefined
 
   // El plato que se edita viene del store, con su error; errorEscritura es el del último guardado.
-  const { platoPropio: plato, error, errorEscritura } = useSelector((state) => state.platos)
+  const { platoPropio: plato, error, errorEscritura } = useSelector((state) => state.misPlatos)
   // 404: el plato no existe o es de otro chef (no es una falla, es "no disponible").
   const platoNoExiste = error !== null && error.includes('404')
 
