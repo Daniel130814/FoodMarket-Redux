@@ -175,7 +175,7 @@ Mientras no responda, se usa el comportamiento por defecto. Cada decisión tiene
 - Estados de pedido y subpedido: `PENDIENTE`, `CONFIRMADO`, `EN_PREPARACION`, `ENVIADO`, `ENTREGADO`, `CANCELADO`. Mapeo del seguimiento: `PENDIENTE` = "Pendiente de confirmación", `CONFIRMADO` = Recibido, `EN_PREPARACION` = Cocinando, `ENVIADO` = En camino, `ENTREGADO` = Entregado. "Cancelar" solo si el estado es `PENDIENTE`.
 - Estados de plato: `BORRADOR`, `PUBLICADO`, `AGOTADO`, `PAUSADO` (`AGOTADO` lo calcula el backend). `DELETE /platos/{id}` borra o **pausa** si tiene historial.
 - Unidades de medida: `GRAMOS` = g, `KILOGRAMOS` = kg, `MILILITROS` = ml, `LITROS` = l, `UNIDAD` = u.
-- Cesta en el servidor, solo `CLIENTE`. El checkout necesita un `domicilioEntregaId` y descuenta el stock al crear el pedido. El pago (`/pagos`) es opcional y lo aprueba un ADMIN.
+- Cesta en el servidor, solo `CLIENTE`. El checkout necesita un `domicilioEntregaId` y descuenta el stock al crear el pedido. En `/pagos`, crédito y débito se aprueban de forma simulada al confirmar el formulario. Transferencia y efectivo quedan pendientes de aprobación de un ADMIN.
 
 | Vista                        | Endpoints                                                                                                                                                |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -184,7 +184,7 @@ Mientras no responda, se usa el comportamiento por defecto. Cada decisión tiene
 | Ingreso / Registro / sesión  | `POST /api/v1/auth/authenticate`, `POST /api/v1/auth/register`, `GET /users/me`                                                                          |
 | Cesta                        | `GET /carrito`, `POST /carrito/items`, `PUT` y `DELETE /carrito/items/{itemId}`, `DELETE /carrito`                                                       |
 | Checkout                     | `GET /domicilios`, `POST /domicilios/createDomicilio`, `POST /carrito/checkout`                                                                          |
-| Mis pedidos                  | `GET /orders`, `PATCH /orders/{id}/cancelar`, `POST /resenas/createResena`                                                                               |
+| Mis pedidos                  | `GET /orders`, `PATCH /orders/{id}/cancelar`, `POST /resenas/createResena`, `POST /pagos/createPago`, `GET /pagos` y `GET /pagos/{id}`                     |
 | Publicar / Mis publicaciones | `POST /platos/createPlato`, `PUT /platos/{id}`, `DELETE /platos/{id}`, `PATCH` y `DELETE /platos/{id}/descuento`, `GET /categories`, `GET /ingredientes` |
 | Admin / categorías           | `GET /categories` (pública, sin token), `POST /categories/createCategory`, `PUT /categories/{id}`, `DELETE /categories/{id}` (las tres, ADMIN; el campo es `description`) |
 
@@ -422,6 +422,7 @@ Sin `cargandoSesion`: como la sesión no se restaura al recargar, no hay un esta
 | Carrito (Cesta)                     | `/cesta`                     | CLIENTE              |
 | Checkout                            | `/checkout`                  | CLIENTE              |
 | MisPedidos                          | `/pedidos`                   | CLIENTE              |
+| EstadoPago                          | `/pedidos/pago/:pagoId`      | CLIENTE              |
 | MisPublicaciones                    | `/mis-publicaciones`         | CHEF                 |
 | PublicarPlato                       | `/publicar`, `/publicar/:id` | CHEF                 |
 | Admin (usuarios, pagos, categorías y reseñas) | `/admin`           | ADMIN                |
@@ -611,6 +612,11 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
     - **Necesarios (14):** checkout → pago (2), `PublicarPlato` (4), `ChefProfileForm` (2), "Volver a pedir" en `App` (3), `MisPedidos` (reseña), `DatosCuentaForm` y `PasswordForm`.
     - **Solo aviso o manejo de error (8):** la cesta en `App` (5, incluida su carga), el borrado de reseñas (`ResenasPanel` y `DetallePlato`) y el globito del `Header`. Sacarlos cambia lo que ve el usuario. El del borrado de reseñas se podría hacer como en categorías, a costa del aviso de éxito, de tocar `resenasSlice` y de otro `eslint-disable`.
   - [x] Checklist de la sección 10 (30/11, al cerrar el 25): lint y build sin errores; búsquedas sin coincidencias indebidas (`document.` solo en `main.jsx`, `try` y `rejectWithValue` solo en `authSlice`, Axios solo en `Redux/`, sin carpetas nuevas). En el navegador con el backend real: rutas públicas y privadas por rol, validación, credenciales inválidas, usuario duplicado, cesta sin `GET` extra, 403, token vencido, y portada y catálogo (este también a 375 px). Con el backend caído (simulado desde la página) se ven los mensajes de error. **Falta Redux DevTools, probar `/admin` con un ADMIN real y el registro exitoso.**
+
+- [ ] **26 Pasarela de pago de Martín (30/11)**, en la rama `pasarela-redux` (sale de `carrito-redux`), a partir del pull request n.º 2; sus commits conservan el autor:
+  - [x] 26.1 Pagos simulados: `PagoForm`, vista `EstadoPago` (`/pedidos/pago/:pagoId`) y checkout y Mis pedidos con los thunks (`createPago` manda `confirmarTarjeta`; `fetchPagoById` nuevo, con `pagoActual`, `loadingDetalle` y `errorDetalle`). `EstadoPago` suma un `eslint-disable` por el 401 (decisión #10): son 13. En Mis pedidos el diálogo queda abierto hasta saber el resultado (`.then`) y el error sale en el Toast. Probado con el backend real (que tiene que estar actualizado): tarjeta aprobada, transferencia pendiente, consultar, pago inexistente y 401; sin conexión, simulado.
+  - [ ] 26.2 Textos del formulario, aviso con cierre automático (sobre `avisosSlice`) y documentación.
+  - **Pendiente:** `ENDPOINTS-CAMBIOS.md` todavía describe los pagos con Mercado Pago.
 
 **`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.
 

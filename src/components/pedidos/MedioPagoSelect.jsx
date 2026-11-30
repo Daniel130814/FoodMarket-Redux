@@ -7,12 +7,12 @@ const MEDIOS_PAGO = [
   { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
 ]
 
-// Props: value (valor del medio elegido); onChange (event). Solo se elige el medio: no se piden ni guardan datos de tarjeta.
-function MedioPagoSelect({ value, onChange }) {
+// Props: value (medio elegido), onChange (event), autoFocus (al abrir un diálogo).
+function MedioPagoSelect({ value, onChange, autoFocus }) {
   return (
     <>
       <label className="label" htmlFor="medioPago">Medio de pago</label>
-      <select id="medioPago" className="field" value={value} onChange={onChange}>
+      <select id="medioPago" className="field" value={value} onChange={onChange} autoFocus={autoFocus}>
         {MEDIOS_PAGO.map((medio) => (
           <option key={medio.valor} value={medio.valor}>{medio.etiqueta}</option>
         ))}

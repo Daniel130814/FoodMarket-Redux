@@ -16,7 +16,7 @@
 | `carrito` | `carrito` (`id`, `items`, `totalEstimado`) | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
 | `domicilios` | `domicilios` del cliente | `fetchDomicilios`, `createDomicilio` |
 | `pedidos` | `pedidos` del cliente | `fetchPedidos`, `createPedido` (checkout), `cancelarPedido` |
-| `pagos` | `pagos` (los propios o, para el ADMIN, todos) | `fetchPagos`, `createPago`, `updateEstadoPago` |
+| `pagos` | `pagos` (los propios o, para el ADMIN, todos) y `pagoActual` (pantalla de estado) | `fetchPagos`, `fetchPagoById`, `createPago`, `updateEstadoPago` |
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
 | `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`) | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |

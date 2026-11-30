@@ -1,4 +1,5 @@
 // Tarjeta de un pedido (datos, seguimiento y platos por chef) para views/MisPedidos.
+import { Link } from 'react-router-dom'
 import OrderTrack from './OrderTrack'
 
 // Props: order (OrderResponse), steps (pasos { estado, etiqueta } del seguimiento), payment (último pago o null),
@@ -78,6 +79,9 @@ function OrderCard({ order, steps, payment, reviewedPlatoIds, onCancel, onPay, o
       {order.estado !== 'CANCELADO' && (
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
           {payment !== null && <span className={`badge ${ETIQUETAS_PAGO[payment.estado].clase}`}>{ETIQUETAS_PAGO[payment.estado].texto}</span>}
+          {payment?.estado === 'PENDIENTE' && (
+            <Link to={`/pedidos/pago/${payment.id}`} className="btn btn-secondary btn-sm">Consultar pago</Link>
+          )}
           {order.pagoBloqueado && <span className="badge badge-terra">Pagos bloqueados por demasiados rechazos</span>}
           {payment === null && !order.pagoBloqueado && order.estado === 'PENDIENTE' && (
             <span className="text-body-sm text-on-surface-variant">Todavía no pagaste este pedido.</span>

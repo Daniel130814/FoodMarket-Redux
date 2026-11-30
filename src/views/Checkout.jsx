@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import DomicilioPicker from '../components/cesta/DomicilioPicker'
 import DomicilioForm from '../components/cesta/DomicilioForm'
 import OrderSummary from '../components/cesta/OrderSummary'
-import MedioPagoSelect from '../components/pedidos/MedioPagoSelect'
+import PagoForm from '../components/pedidos/PagoForm'
 import EmptyState from '../components/comunes/EmptyState'
 import Alert from '../components/comunes/Alert'
 import LoadingState from '../components/comunes/LoadingState'
@@ -95,9 +95,6 @@ function Checkout({ onSesionVencida, onPedidoCreado }) {
 
   const [domicilioElegidoId, setDomicilioElegidoId] = useState(null)
 
-  // Medio de pago elegido (solo el medio: no se guardan datos de tarjeta).
-  const [medioPago, setMedioPago] = useState('TARJETA_CREDITO')
-
   // Formulario de domicilio nuevo: abierto, datos y errores por campo.
   const [mostrarForm, setMostrarForm] = useState(false)
   const [formDomicilio, setFormDomicilio] = useState(FORM_VACIO)
@@ -132,6 +129,9 @@ function Checkout({ onSesionVencida, onPedidoCreado }) {
   }
 
   if (items.length === 0) {
+    if (confirmando) {
+      return <LoadingState message="Registrando el pago..." />
+    }
     return (
       <EmptyState
         title="Tu cesta está vacía"
@@ -185,10 +185,12 @@ function Checkout({ onSesionVencida, onPedidoCreado }) {
     cancelarForm()
   }
 
-  // Confirma el pedido (checkout): el backend valida y descuenta el stock, arma un subpedido por chef
-  // y vacía la cesta del servidor. Con el pedido creado registra el pago: queda PENDIENTE
-  // hasta que lo apruebe un ADMIN. Si el pago falla, el pedido ya existe y se puede pagar desde Mis pedidos.
-  const confirmar = () => {
+  // Crea el pedido (el backend descuenta el stock, arma un subpedido por chef y vacía la cesta) y registra el pago.
+  // Si el pago falla, el pedido ya existe y se puede pagar desde Mis pedidos.
+  const confirmar = (datosPago) => {
+    if (confirmando || domicilioElegidoId === null) {
+      return
+    }
     setConfirmando(true)
     setConflictos([])
 
@@ -203,11 +205,9 @@ function Checkout({ onSesionVencida, onPedidoCreado }) {
 
       const pedido = resultado.payload
       onPedidoCreado()
-      dispatch(createPago({ medioPago, pedidoId: pedido.id, token })).then((pago) => {
+      dispatch(createPago({ ...datosPago, pedidoId: pedido.id, token })).then((pago) => {
         if (pago.error === undefined) {
-          const texto = `Registramos tu pago del pedido n.º ${pedido.id}. Falta que lo aprueben.`
-          dispatch(mostrarAviso({ texto, tipo: 'exito' }))
-          navigate('/pedidos')
+          navigate(`/pedidos/pago/${pago.payload.id}`, { replace: true })
           return
         }
         // Con 401 el efecto de arriba cierra la sesión.
@@ -216,7 +216,7 @@ function Checkout({ onSesionVencida, onPedidoCreado }) {
         }
         const texto = `Tu pedido n.º ${pedido.id} se creó, pero no pudimos registrar el pago: ${mensajePago(pago.error.message)} Podés pagarlo desde Mis pedidos.`
         dispatch(mostrarAviso({ texto, tipo: 'error' }))
-        navigate('/pedidos')
+        navigate('/pedidos', { replace: true })
       })
     })
   }
@@ -266,19 +266,16 @@ function Checkout({ onSesionVencida, onPedidoCreado }) {
           )}
 
           <section className="mt-10 max-w-md" aria-labelledby="h-pago">
-            <h2 id="h-pago" className="font-display text-headline-sm text-primary">Pago</h2>
-            <p className="mb-3 mt-1 text-body-sm text-on-surface-variant">
-              Elegí cómo vas a pagar. Registramos el pago con el pedido y queda pendiente hasta que lo aprueben.
-            </p>
-            <MedioPagoSelect value={medioPago} onChange={(event) => setMedioPago(event.target.value)} />
+            <h2 id="h-pago" className="mb-4 font-display text-headline-sm text-primary">Pago</h2>
+            <PagoForm formId="pago-checkout" disabled={confirmando} onSubmit={confirmar} />
           </section>
         </div>
         <div className="lg:col-span-4">
           <OrderSummary
             units={unidades}
             subtotal={totalEstimado}
-            onConfirm={confirmar}
-            buttonLabel="Confirmar y pagar"
+            formId="pago-checkout"
+            buttonLabel={confirmando ? 'Confirmando...' : 'Confirmar y pagar'}
             disabled={domicilioElegidoId === null || confirmando}
           />
         </div>

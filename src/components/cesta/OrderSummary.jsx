@@ -1,6 +1,6 @@
 // Resumen del pedido: platos y total (la API no cobra envío, así que el total es el subtotal).
-// Props: units (porciones), subtotal, onConfirm, buttonLabel (Cesta o Checkout), disabled (por ejemplo, sin domicilio elegido).
-function OrderSummary({ units, subtotal, onConfirm, buttonLabel = 'Confirmar pedido', disabled = false }) {
+// Props: units (porciones), subtotal, onConfirm o formId (formulario de pago), buttonLabel, disabled.
+function OrderSummary({ units, subtotal, onConfirm, formId, buttonLabel = 'Confirmar pedido', disabled = false }) {
   const formatear = (monto) => `$${monto.toLocaleString('es-AR')}`
 
   return (
@@ -23,7 +23,8 @@ function OrderSummary({ units, subtotal, onConfirm, buttonLabel = 'Confirmar ped
         <div className="mt-7">
           {/* Ancho completo y texto que puede bajar de línea: el resumen es angosto entre 1024 y 1200 px */}
           <button
-            type="button"
+            type={formId ? 'submit' : 'button'}
+            form={formId}
             className="btn btn-primary btn-block !whitespace-normal py-2 text-center"
             onClick={onConfirm}
             disabled={disabled}

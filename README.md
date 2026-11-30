@@ -41,6 +41,7 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 | `/cesta`             | Cesta                                        | Cliente |
 | `/checkout`          | Elegir domicilio y confirmar el pedido       | Cliente |
 | `/pedidos`           | Mis pedidos: seguimiento, pago y reseñas     | Cliente |
+| `/pedidos/pago/:pagoId` | Estado de un pago | Cliente |
 | `/mis-publicaciones` | Platos del chef: stock, descuento, eliminar  | Chef    |
 | `/publicar`          | Publicar un plato nuevo                      | Chef    |
 | `/publicar/:id`      | Editar un plato                              | Chef    |
@@ -75,7 +76,7 @@ Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axi
 | `carrito` | `carrito` (`id`, `items`, `totalEstimado`) | `fetchCarrito`, `addItemCarrito`, `updateItemCarrito`, `deleteItemCarrito`, `clearCarrito` y el reducer `carritoVaciado` |
 | `domicilios` | `domicilios` del cliente | `fetchDomicilios`, `createDomicilio` |
 | `pedidos` | `pedidos` del cliente | `fetchPedidos`, `createPedido` (checkout), `cancelarPedido` |
-| `pagos` | `pagos` (los propios o, para el ADMIN, todos) | `fetchPagos`, `createPago`, `updateEstadoPago` |
+| `pagos` | `pagos` (los propios o, para el ADMIN, todos) y `pagoActual` (pantalla de estado) | `fetchPagos`, `fetchPagoById`, `createPago`, `updateEstadoPago` |
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
 | `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`) | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
