@@ -49,6 +49,8 @@ function Catalogo({ onAdd }) {
   // Los platos y las categorías vienen del store. Si las categorías fallan, solo se avisa debajo de los chips.
   const dispatch = useDispatch()
   const { platos, loading: cargando, error } = useSelector((state) => state.platos)
+  // Filtros con los que salió la lista de platos del store (null = todavía no se pidió).
+  const filtrosEnStore = useSelector((state) => state.platos.filtros)
   const { categorias, error: errorCategorias } = useSelector((state) => state.categorias)
   const resenas = useSelector((state) => state.resenas.resenas)
 
@@ -92,7 +94,7 @@ function Catalogo({ onAdd }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
-  // Platos: se piden al abrir y cada vez que cambia un filtro. Filtra el backend, con query params.
+  // Platos: se piden al abrir y cada vez que cambia un filtro, solo si la lista del store no salió con esos filtros.
   useEffect(() => {
     // Solo viajan los filtros con valor (un precio vacío le daría un 400 al backend).
     const filtrosApi = {}
@@ -101,8 +103,10 @@ function Catalogo({ onAdd }) {
     if (precioMin !== '') filtrosApi.precioMin = precioMin
     if (precioMax !== '') filtrosApi.precioMax = precioMax
 
-    dispatch(fetchPlatos(filtrosApi))
-  }, [dispatch, nombre, categoriaId, precioMin, precioMax])
+    if (JSON.stringify(filtrosEnStore) !== JSON.stringify(filtrosApi)) {
+      dispatch(fetchPlatos(filtrosApi))
+    }
+  }, [dispatch, nombre, categoriaId, precioMin, precioMax, filtrosEnStore])
 
   // Handler de los inputs de texto y precio; al cambiar un filtro vuelve a la página 1.
   const handleFiltroChange = (event) => {

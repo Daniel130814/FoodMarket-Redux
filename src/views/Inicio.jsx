@@ -24,6 +24,8 @@ function Inicio({ onAdd }) {
   const dispatch = useDispatch()
   // Platos y plato recomendado vienen del store (platosSlice); si no hay recomendado, la portada usa el primer plato publicado.
   const { platos, recomendado, loading: cargando, error } = useSelector((state) => state.platos)
+  // Filtros con los que salió la lista de platos del store (null = todavía no se pidió).
+  const filtrosEnStore = useSelector((state) => state.platos.filtros)
   // Si las categorías fallan, solo se avisa debajo de los chips: el resto de la portada se puede usar.
   const { categorias, error: errorCategorias } = useSelector((state) => state.categorias)
   // Reseñas de todos los platos: sirven para el promedio de cada tarjeta y para "Mejor puntuados".
@@ -35,10 +37,15 @@ function Inicio({ onAdd }) {
   // Perfiles de chef, con su carga y error: si fallan, solo se avisa en su sección.
   const { chefProfiles: chefs, loading: cargandoChefs, error: errorChefs } = useSelector((state) => state.chefProfiles)
 
-  // Al abrir: pide los platos (a Redux) y las categorías, cada uno en su efecto. Rutas públicas: sin token.
+  // Platos sin filtros: se piden solo si el store tiene otra lista (p. ej. la búsqueda del catálogo). Ruta pública.
   useEffect(() => {
-    dispatch(fetchPlatos())
-  }, [dispatch])
+    // "{}" es la lista completa.
+    if (JSON.stringify(filtrosEnStore) !== '{}') {
+      dispatch(fetchPlatos())
+    }
+  }, [dispatch, filtrosEnStore])
+
+  // Al abrir: las categorías, en su efecto.
 
   // Categorías: se piden solo si el store está vacío (las escrituras del ADMIN ya lo actualizan).
   useEffect(() => {

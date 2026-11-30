@@ -54,6 +54,8 @@ const platosSlice = createSlice({
     platos: [],
     platoActual: null,
     recomendado: null,
+    // Con qué filtros salió la lista de platos (null = todavía no se pidió; {} = lista completa).
+    filtros: null,
     loading: false,
     error: null,
     // Los platos del chef de PerfilChef: carga y error propios, como las reseñas por chef.
@@ -71,6 +73,8 @@ const platosSlice = createSlice({
       .addCase(fetchPlatos.fulfilled, (state, action) => {
         state.loading = false;
         state.platos = action.payload;
+        // Lista y filtros se guardan juntos: así la vista sabe si la lista del store le sirve. Sin argumento, lista completa.
+        state.filtros = action.meta.arg ?? {};
       })
       .addCase(fetchPlatos.rejected, (state, action) => {
         state.loading = false;
