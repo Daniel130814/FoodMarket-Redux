@@ -26,6 +26,7 @@ function PerfilChef({ onAdd }) {
   const { platos, loading: cargandoPlatos, error: errorPlatos } = useSelector((state) => state.platos)
   const { resenasDelChef: resenas, loadingChef: cargandoResenas, errorChef: errorResenas } = useSelector((state) => state.resenas)
   const { chefProfiles, loading: cargandoPerfiles, error: errorPerfiles } = useSelector((state) => state.chefProfiles)
+  const todasLasResenas = useSelector((state) => state.resenas.resenas)
 
   // La presentación de este chef, o null si no la cargó.
   const perfil = chefProfiles.find((perfilChef) => perfilChef.userId === chefId) ?? null
@@ -35,9 +36,17 @@ function PerfilChef({ onAdd }) {
     if (idValido) {
       dispatch(fetchPlatos({ chefId }))
       dispatch(fetchResenasByChef(chefId))
-      dispatch(fetchResenas()) // todas: las estrellas de cada tarjeta (PlatoRating)
     }
   }, [dispatch, chefId, idValido])
+
+  // Todas las reseñas, para las estrellas de cada tarjeta: solo si el store está vacío, al abrir.
+  useEffect(() => {
+    if (todasLasResenas.length === 0) {
+      dispatch(fetchResenas())
+    }
+    // Solo al abrir: todasLasResenas queda afuera para no volver a pedir al cambiar de chef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch])
 
   // Los perfiles de chef: se piden solo si el store está vacío, al abrir.
   useEffect(() => {

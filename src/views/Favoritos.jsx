@@ -10,10 +10,15 @@ import { fetchResenas } from '../components/Redux/resenasSlice'
 function Favoritos({ onAdd }) {
   const dispatch = useDispatch()
   const { favoritos, loading, error } = useSelector((state) => state.favoritos)
+  const resenas = useSelector((state) => state.resenas.resenas)
 
-  // Reseñas públicas, para las estrellas de las tarjetas.
+  // Reseñas públicas, para las estrellas de las tarjetas. Se piden solo si el store está vacío.
   useEffect(() => {
-    dispatch(fetchResenas())
+    if (resenas.length === 0) {
+      dispatch(fetchResenas())
+    }
+    // Solo al abrir: resenas queda afuera para no volver a pedir al cambiar de vista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   return (

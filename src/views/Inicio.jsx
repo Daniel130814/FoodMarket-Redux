@@ -49,8 +49,13 @@ function Inicio({ onAdd }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
+  // Reseñas: se piden solo si el store está vacío (las altas y bajas ya lo actualizan).
   useEffect(() => {
-    dispatch(fetchResenas())
+    if (resenas.length === 0) {
+      dispatch(fetchResenas())
+    }
+    // Solo al abrir: resenas queda afuera para no volver a pedir después de una reseña o un borrado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // Perfiles de chef: se piden solo si el store está vacío (sus escrituras ya lo actualizan).

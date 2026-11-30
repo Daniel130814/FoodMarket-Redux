@@ -68,9 +68,13 @@ function Admin({ onSesionVencida }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorUsuarios, errorDetalle, errorUsuario])
 
-  // Las reseñas, al abrir (ruta pública, sin token).
+  // Las reseñas se piden solo si el store está vacío (las altas y bajas ya lo actualizan).
   useEffect(() => {
-    dispatch(fetchResenas())
+    if (resenas.length === 0) {
+      dispatch(fetchResenas())
+    }
+    // Solo al abrir: resenas queda afuera para no volver a pedir después de borrar una.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // Las categorías se piden solo si el store está vacío; sus escrituras ya lo actualizan.

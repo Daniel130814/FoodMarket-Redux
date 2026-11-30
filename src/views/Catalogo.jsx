@@ -50,6 +50,7 @@ function Catalogo({ onAdd }) {
   const dispatch = useDispatch()
   const { platos, loading: cargando, error } = useSelector((state) => state.platos)
   const { categorias, error: errorCategorias } = useSelector((state) => state.categorias)
+  const resenas = useSelector((state) => state.resenas.resenas)
 
   // Si llegamos desde Inicio, el nombre y la categoría vienen en el state de la navegación (valores iniciales: no disparan un GET de más).
   const location = useLocation()
@@ -73,9 +74,13 @@ function Catalogo({ onAdd }) {
   const precioMin = errorPrecios === null ? filtros.precioMin.trim() : ''
   const precioMax = errorPrecios === null ? filtros.precioMax.trim() : ''
 
-  // Las reseñas de todos los platos: PlatoCard calcula el promedio de estrellas con ellas.
+  // Las reseñas de todos los platos: PlatoCard calcula el promedio de estrellas con ellas. Se piden solo si el store está vacío.
   useEffect(() => {
-    dispatch(fetchResenas())
+    if (resenas.length === 0) {
+      dispatch(fetchResenas())
+    }
+    // Solo al abrir: resenas queda afuera para no volver a pedir después de una reseña propia o un borrado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // Categorías: se piden solo si el store está vacío (las escrituras del ADMIN ya lo actualizan).
