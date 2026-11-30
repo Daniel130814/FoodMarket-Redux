@@ -441,7 +441,7 @@ Componentes compartidos, en subcarpetas de `src/components/` (imports como `../c
 - `chef/`: `PublicationRow` (con la etiqueta "Stock bajo"), `StatCard` y `BarChart` (del dashboard), `ImageUrlList`, `ImageFilePicker`, `ChefProfileForm` (formulario de la presentación del chef en `Perfil`; el estado del formulario y los handlers viven en `Perfil.jsx`).
 - `auth/`: `RoleOption`, `RutaProtegida` (lee `state.auth` con `useSelector`), `PasswordForm` y `DatosCuentaForm` (de `Perfil`), `RegistroAside`.
 - `Redux/` (3.ª entrega, carpeta plana): `store.js` y un slice por dominio, 14 en total (lista en 3.12; qué guarda cada uno y sus thunks, en el `README`).
-- `admin/`: `CategoriasPanel`, `PagosPanel`, `UsuariosPanel`, `ResenasPanel` (una por pestaña de `Admin`), `UsuarioDetalleDialog` y `CategoriaEditDialog`. `ResenasPanel` está conectado al store y tiene su estado y su handler (paso 25.3); los demás solo dibujan: su estado y sus handlers siguen en `Admin.jsx`.
+- `admin/`: `CategoriasPanel`, `PagosPanel`, `UsuariosPanel`, `ResenasPanel` (una por pestaña de `Admin`), `UsuarioDetalleDialog` y `CategoriaEditDialog`. `ResenasPanel` y `PagosPanel` están conectados al store y tienen su estado y sus handlers (paso 25.3); los demás solo dibujan: su estado y sus handlers siguen en `Admin.jsx`.
 
 ## 9. Hoja de ruta
 
@@ -598,7 +598,8 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
     - **Fuera del 401 (1):** en `Header` falta `nuevos`; agregarlo repetiría `GET /subpedidos` cada vez que cambia la cantidad, incluso después de avanzar un pedido.
   - [ ] 25.3 Conectar al store los paneles y diálogos de `Admin` (plan aprobado). Los GET, los contadores de las pestañas y los efectos del 401 se quedan en la vista; los paneles conectados se ocultan con `hidden` para no perder su estado al cambiar de pestaña.
     - [x] 25.3.1 `ResenasPanel`. `resenasSlice` limpia `errorEscritura` con `logout`, `login` y `register` (faltaba).
-    - [ ] 25.3.2 a 25.3.6 `PagosPanel`, `CategoriaEditDialog`, `CategoriasPanel`, `UsuarioDetalleDialog` y `UsuariosPanel`, un commit por componente.
+    - [x] 25.3.2 `PagosPanel`.
+    - [ ] 25.3.3 a 25.3.6 `CategoriaEditDialog`, `CategoriasPanel`, `UsuarioDetalleDialog` y `UsuariosPanel`, un commit por componente.
   - [ ] 25.4 Revisar los `.then` después de `dispatch` (lo que no sea necesario se propone antes de tocarlo).
 
 **`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.

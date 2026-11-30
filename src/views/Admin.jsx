@@ -16,7 +16,7 @@ import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchResenas } from '../components/Redux/resenasSlice'
 import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
-import { fetchPagos, updateEstadoPago } from '../components/Redux/pagosSlice'
+import { fetchPagos } from '../components/Redux/pagosSlice'
 import Alert from '../components/comunes/Alert'
 import {
   createUsuario,
@@ -76,45 +76,6 @@ const mensajeUsuario = (error, operacion) => {
   return 'No pudimos completar la operación.'
 }
 
-// Texto fijo para el error al cambiar el estado de un pago (el mensaje de Axios termina en el código HTTP).
-const mensajeEstadoPago = (error) => {
-  if (error.includes('Network')) {
-    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-  }
-  if (error.includes('409')) {
-    return 'El pago ya cambió de estado y no admite esa acción.'
-  }
-  if (error.includes('403')) {
-    return 'No tenés permisos para modificar pagos.'
-  }
-  if (error.includes('404')) {
-    return 'El pago ya no existe.'
-  }
-  return 'No pudimos actualizar el pago.'
-}
-
-// Textos del diálogo de confirmación; la clave es el estado nuevo del pago.
-const TEXTOS_ACCION = {
-  APROBADO: {
-    titulo: '¿Aprobar este pago?',
-    mensaje: 'El pedido y sus subpedidos pasan a "Recibido" y los chefs pueden empezar a prepararlo.',
-    boton: 'Aprobar pago',
-    variante: 'primary',
-  },
-  RECHAZADO: {
-    titulo: '¿Rechazar este pago?',
-    mensaje: 'El cliente va a poder intentar pagar de nuevo. Después de 5 rechazos se bloquean los pagos del pedido.',
-    boton: 'Rechazar pago',
-    variante: 'danger',
-  },
-  REEMBOLSADO: {
-    titulo: '¿Marcar el pago como reembolsado?',
-    mensaje: 'Solo registra el reembolso en el sistema: la API no devuelve el dinero ni cambia el pedido.',
-    boton: 'Marcar reembolsado',
-    variante: 'danger',
-  },
-}
-
 const ETIQUETAS_ROL = {
   CLIENTE: { texto: 'Cliente', clase: 'badge-leaf' },
   CHEF: { texto: 'Chef', clase: 'badge-sand' },
@@ -150,7 +111,7 @@ function Admin({ onSesionVencida }) {
   const dispatch = useDispatch()
   const { resenas, errorEscritura: errorBorradoResena } = useSelector((state) => state.resenas)
 
-  // Los pagos vienen del store; errorEscritura es el error del último cambio de estado.
+  // De los pagos, la vista usa los pendientes, la carga y los errores (para el 401); el resto lo lee PagosPanel.
   const {
     pagos,
     loading: cargandoPagos,
@@ -195,9 +156,6 @@ function Admin({ onSesionVencida }) {
   const [mostrarForm, setMostrarForm] = useState(false)
   const [form, setForm] = useState(FORM_VACIO)
   const [erroresForm, setErroresForm] = useState({})
-
-  // Diálogo de pago: { pagoId, estado nuevo } o null si está cerrado.
-  const [accion, setAccion] = useState(null)
 
   // Diálogo de detalle: id abierto (null = cerrado). El usuario sale del store, solo si es el del id abierto.
   const [usuarioAbiertoId, setUsuarioAbiertoId] = useState(null)
@@ -274,12 +232,6 @@ function Admin({ onSesionVencida }) {
   const error = errorPagos ?? errorUsuarios
   if (error !== null) {
     return <ErrorState message={error} />
-  }
-
-  // Confirma el diálogo y se cierra enseguida para que un segundo clic no repita la acción; el slice reemplaza el pago.
-  const confirmarAccion = () => {
-    dispatch(updateEstadoPago({ id: accion.pagoId, estado: accion.estado, token }))
-    setAccion(null)
   }
 
   // Handler de los inputs del formulario nuevo; al corregir un campo limpia su error.
@@ -439,8 +391,6 @@ function Admin({ onSesionVencida }) {
     dispatch(updateRolUsuario({ id: detalle.id, role: rolElegido, token }))
   }
 
-  // Pagos de más nuevo a más viejo (se ordena una copia: sort modifica el array y el estado no se toca).
-  const ordenados = [...pagos].sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion))
   const pendientes = pagos.filter((pago) => pago.estado === 'PENDIENTE').length
 
   const pestanas = [
@@ -460,20 +410,10 @@ function Admin({ onSesionVencida }) {
       <div className="mt-10">
         <Tabs tabs={pestanas} activeId={pestana} onChange={setPestana} label="Administración" />
 
-        {pestana === 'pagos' && (
-          <>
-            {errorEstadoPago !== null && (
-              <div className="mt-6">
-                <Alert title="No pudimos actualizar el pago" messages={[mensajeEstadoPago(errorEstadoPago)]} />
-              </div>
-            )}
-            <PagosPanel
-              pagos={ordenados}
-              textosAccion={TEXTOS_ACCION}
-              onAccion={(pagoId, estado) => setAccion({ pagoId, estado })}
-            />
-          </>
-        )}
+        {/* hidden y no un condicional: así los paneles conectados no pierden su estado al cambiar de pestaña */}
+        <div hidden={pestana !== 'pagos'}>
+          <PagosPanel />
+        </div>
 
         {pestana === 'usuarios' && (
           <>
@@ -514,23 +454,10 @@ function Admin({ onSesionVencida }) {
           />
         )}
 
-        {/* hidden y no un condicional: así el panel no pierde su estado al cambiar de pestaña */}
         <div hidden={pestana !== 'resenas'}>
           <ResenasPanel />
         </div>
       </div>
-
-      {/* Diálogo de confirmación del pago; cerrado, los textos van vacíos (Dialog no dibuja nada con open en false) */}
-      <Dialog
-        open={accion !== null}
-        title={accion === null ? '' : `${TEXTOS_ACCION[accion.estado].titulo} (n.º ${accion.pagoId})`}
-        message={accion === null ? '' : TEXTOS_ACCION[accion.estado].mensaje}
-        confirmLabel={accion === null ? '' : TEXTOS_ACCION[accion.estado].boton}
-        confirmVariant={accion === null ? 'primary' : TEXTOS_ACCION[accion.estado].variante}
-        cancelLabel="Volver"
-        onConfirm={confirmarAccion}
-        onCancel={() => setAccion(null)}
-      />
 
       {/* Diálogo de detalle: se abre cuando usuarioAbiertoId deja de ser null; confirmar guarda con PUT */}
       <UsuarioDetalleDialog
