@@ -24,16 +24,19 @@ function Perfil({ onSesionVencida }) {
   const dispatch = useDispatch()
   const rol = useSelector((state) => state.auth.user?.role)
   const {
+    chefProfiles,
     loading: cargandoPerfiles,
     error: errorPerfiles,
     errorEscritura: errorEscrituraChef,
   } = useSelector((state) => state.chefProfiles)
 
-  // Al abrir: si es CHEF, los perfiles públicos (el suyo se busca por userId).
+  // Al abrir: si es CHEF, los perfiles públicos (el suyo se busca por userId), solo si el store está vacío.
   useEffect(() => {
-    if (rol === 'CHEF') {
+    if (rol === 'CHEF' && chefProfiles.length === 0) {
       dispatch(fetchChefProfiles())
     }
+    // chefProfiles queda afuera: el propio guardado de la presentación lo actualiza y no debe volver a pedirse.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, rol])
 
   // Al abrir: la cuenta propia.

@@ -30,15 +30,23 @@ function PerfilChef({ onAdd }) {
   // La presentación de este chef, o null si no la cargó.
   const perfil = chefProfiles.find((perfilChef) => perfilChef.userId === chefId) ?? null
 
-  // Al abrir o si cambia el chef: sus platos, sus reseñas y los perfiles. Rutas públicas: sin token.
+  // Al abrir o si cambia el chef: sus platos y sus reseñas. Rutas públicas: sin token.
   useEffect(() => {
     if (idValido) {
       dispatch(fetchPlatos({ chefId }))
       dispatch(fetchResenasByChef(chefId))
       dispatch(fetchResenas()) // todas: las estrellas de cada tarjeta (PlatoRating)
-      dispatch(fetchChefProfiles())
     }
   }, [dispatch, chefId, idValido])
+
+  // Los perfiles de chef: se piden solo si el store está vacío, al abrir.
+  useEffect(() => {
+    if (chefProfiles.length === 0) {
+      dispatch(fetchChefProfiles())
+    }
+    // Solo al abrir: chefProfiles queda afuera para no volver a pedir al cambiar de chef o editar un perfil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch])
 
   // Con 404 (el usuario no existe o no es chef) el mensaje de Axios termina en "404": no es una falla, es "no disponible".
   const noExiste = errorResenas !== null && errorResenas.includes('404')

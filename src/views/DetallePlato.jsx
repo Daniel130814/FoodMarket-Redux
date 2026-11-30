@@ -59,8 +59,13 @@ function DetallePlato({ onAdd, onSesionVencida }) {
   }, [dispatch, id, idValido])
 
   // El perfil del chef es un extra: si falla, el detalle se ve igual (por eso no se mira su loading ni su error).
+  // Se pide solo si el store está vacío; solo al abrir, por la misma razón que en Inicio.
   useEffect(() => {
-    dispatch(fetchChefProfiles())
+    if (chefProfiles.length === 0) {
+      dispatch(fetchChefProfiles())
+    }
+    // chefProfiles queda afuera para no volver a pedir después de editar un perfil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   if (!idValido || noDisponible) {

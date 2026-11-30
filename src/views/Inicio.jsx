@@ -53,8 +53,13 @@ function Inicio({ onAdd }) {
     dispatch(fetchResenas())
   }, [dispatch])
 
+  // Perfiles de chef: se piden solo si el store está vacío (sus escrituras ya lo actualizan).
   useEffect(() => {
-    dispatch(fetchChefProfiles())
+    if (chefs.length === 0) {
+      dispatch(fetchChefProfiles())
+    }
+    // Solo al abrir: chefs queda afuera para no volver a pedir después de editar un perfil.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // Plato recomendado de la portada (público, sin token).
