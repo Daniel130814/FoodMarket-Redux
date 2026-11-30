@@ -55,7 +55,7 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 ## Estructura de `src/`
 
 - `views/`: una vista por pantalla; despacha los thunks, lee el store y guarda solo el estado de la interfaz (formularios, diálogos, pestañas).
-- `components/`: piezas de interfaz reutilizables (Header, PlatoCard, Dialog, etc.), ordenadas en subcarpetas por dominio: `comunes/`, `layout/`, `platos/`, `cesta/`, `pedidos/`, `chef/`, `auth/` y `admin/`. Los de presentación reciben props y avisan hacia arriba; algunos, como `ResenasPanel` y `PagosPanel`, se conectan al store con `useSelector` y `useDispatch`. Ninguno usa Axios.
+- `components/`: piezas de interfaz reutilizables (Header, PlatoCard, Dialog, etc.), ordenadas en subcarpetas por dominio: `comunes/`, `layout/`, `platos/`, `cesta/`, `pedidos/`, `chef/`, `auth/` y `admin/`. Los de presentación reciben props y avisan hacia arriba; algunos, como `ResenasPanel`, `PagosPanel` y `CategoriaEditDialog`, se conectan al store con `useSelector` y `useDispatch`. Ninguno usa Axios.
 - `components/Redux/`: el store y un slice por dominio (ver la sección siguiente). Es la única parte que usa Axios.
 - `App.jsx` y `main.jsx`: punto de entrada. `main.jsx` envuelve la app con `Provider` (Redux) y `BrowserRouter`; `App.jsx` define las rutas, tiene los handlers de la cesta (despachan los thunks), cierra la sesión vencida y dibuja el aviso (Toast) que guarda el store.
 

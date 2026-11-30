@@ -15,7 +15,7 @@ import Dialog from '../components/comunes/Dialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import { fetchResenas } from '../components/Redux/resenasSlice'
-import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
+import { fetchCategorias, createCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
 import { fetchPagos } from '../components/Redux/pagosSlice'
 import Alert from '../components/comunes/Alert'
 import {
@@ -142,10 +142,8 @@ function Admin({ onSesionVencida }) {
   const [descripcionNueva, setDescripcionNueva] = useState('')
   const [errorDescripcion, setErrorDescripcion] = useState(null)
 
-  // Diálogo de edición de categoría: la categoría abierta (null = cerrado), el nombre y error junto al campo.
+  // Categoría abierta en el diálogo de edición, o null si está cerrado.
   const [categoriaEditando, setCategoriaEditando] = useState(null)
-  const [descripcionEditada, setDescripcionEditada] = useState('')
-  const [errorDescripcionEditada, setErrorDescripcionEditada] = useState(null)
 
   // Diálogo de confirmación para eliminar: la categoría elegida o null si está cerrado.
   const [categoriaAEliminar, setCategoriaAEliminar] = useState(null)
@@ -297,41 +295,6 @@ function Admin({ onSesionVencida }) {
     cerrarFormCategoria()
   }
 
-  const abrirEdicionCategoria = (categoria) => {
-    setCategoriaEditando(categoria)
-    setDescripcionEditada(categoria.description)
-    setErrorDescripcionEditada(null)
-  }
-
-  const cerrarEdicionCategoria = () => setCategoriaEditando(null)
-
-  const handleDescripcionEditadaChange = (event) => {
-    setDescripcionEditada(event.target.value)
-    setErrorDescripcionEditada(null)
-  }
-
-  // Guarda el nombre (PUT /categories/{id}): el slice reemplaza la categoría de la lista. El diálogo se cierra al instante.
-  const guardarCategoria = () => {
-    if (categoriaEditando === null) {
-      return
-    }
-
-    const descripcion = descripcionEditada.trim()
-    if (descripcion === '') {
-      setErrorDescripcionEditada('Escribí el nombre de la categoría.')
-      return
-    }
-    // Sin cambios no hace falta llamar al backend.
-    if (descripcion === categoriaEditando.description) {
-      cerrarEdicionCategoria()
-      return
-    }
-
-    setOperacionCategoria('guardar')
-    dispatch(updateCategoria({ id: categoriaEditando.id, description: descripcion, token }))
-    cerrarEdicionCategoria()
-  }
-
   // Al confirmar: DELETE /categories/{id}: el slice la saca de la lista. El diálogo se cierra enseguida.
   const eliminarCategoria = () => {
     setOperacionCategoria('eliminar')
@@ -449,7 +412,7 @@ function Admin({ onSesionVencida }) {
             onCerrarForm={cerrarFormCategoria}
             onDescripcionChange={handleDescripcionChange}
             onCrear={crearCategoria}
-            onEditar={abrirEdicionCategoria}
+            onEditar={setCategoriaEditando}
             onEliminar={setCategoriaAEliminar}
           />
         )}
@@ -477,15 +440,14 @@ function Admin({ onSesionVencida }) {
         onCerrar={cerrarDetalle}
       />
 
-      {/* Diálogo de edición de categoría: se abre cuando categoriaEditando deja de ser null; confirmar guarda con PUT */}
-      <CategoriaEditDialog
-        abierto={categoriaEditando !== null}
-        descripcion={descripcionEditada}
-        errorDescripcion={errorDescripcionEditada}
-        onChange={handleDescripcionEditadaChange}
-        onGuardar={guardarCategoria}
-        onCerrar={cerrarEdicionCategoria}
-      />
+      {/* El diálogo de edición se monta solo con una categoría abierta */}
+      {categoriaEditando !== null && (
+        <CategoriaEditDialog
+          categoria={categoriaEditando}
+          onOperacion={setOperacionCategoria}
+          onCerrar={() => setCategoriaEditando(null)}
+        />
+      )}
 
       {/* Diálogo de confirmación para eliminar una categoría; cerrado, el título va vacío */}
       <Dialog
