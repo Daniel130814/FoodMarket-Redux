@@ -55,7 +55,7 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 ## Estructura de `src/`
 
 - `views/`: una vista por pantalla; despacha los thunks, lee el store y guarda solo el estado de la interfaz (formularios, diálogos, pestañas).
-- `components/`: piezas de interfaz reutilizables (Header, PlatoCard, Dialog, etc.), ordenadas en subcarpetas por dominio: `comunes/`, `layout/`, `platos/`, `cesta/`, `pedidos/`, `chef/`, `auth/` y `admin/`. Solo reciben props y avisan hacia arriba: no hacen llamadas a la API.
+- `components/`: piezas de interfaz reutilizables (Header, PlatoCard, Dialog, etc.), ordenadas en subcarpetas por dominio: `comunes/`, `layout/`, `platos/`, `cesta/`, `pedidos/`, `chef/`, `auth/` y `admin/`. Los de presentación reciben props y avisan hacia arriba; algunos, como `ResenasPanel`, se conectan al store con `useSelector` y `useDispatch`. Ninguno usa Axios.
 - `components/Redux/`: el store y un slice por dominio (ver la sección siguiente). Es la única parte que usa Axios.
 - `App.jsx` y `main.jsx`: punto de entrada. `main.jsx` envuelve la app con `Provider` (Redux) y `BrowserRouter`; `App.jsx` define las rutas, tiene los handlers de la cesta (despachan los thunks), cierra la sesión vencida y dibuja el aviso (Toast) que guarda el store.
 
@@ -84,7 +84,7 @@ Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axi
 
 **Recorrido de una escritura:** el handler hace `dispatch(...)` → el thunk llama al backend → en `fulfilled` el slice actualiza los datos con lo que devuelve el backend (crear: `[...state.x, action.payload]`; editar: `findIndex`; borrar: `filter`). Nunca se vuelve a pedir la lista. Las escrituras no tocan `loading`: su error va en `errorEscritura` y la vista lo traduce a un texto fijo según el código. Un 401 cierra la sesión.
 
-**Cuándo se espera el resultado** (`.then` después de `dispatch`): solo cuando el paso siguiente depende de él. Checkout → pago; guardar un plato → subir sus fotos → publicar; presentación del chef → foto; el diálogo de reseña (queda abierto si la rechazan); datos y contraseña de Mi perfil; la cesta (avisos y «Volver a pedir»); el borrado de reseñas y el aviso de pedidos por atender del Header.
+**Cuándo se espera el resultado** (`.then` después de `dispatch`): solo cuando el paso siguiente depende de él. Checkout → pago; guardar un plato → subir sus fotos → publicar; presentación del chef → foto; el diálogo de reseña (queda abierto si la rechazan); datos y contraseña de Mi perfil; la cesta (avisos y «Volver a pedir»); el borrado de reseñas (`ResenasPanel` y detalle del plato) y el aviso de pedidos por atender del Header.
 
 **Subida de archivos:** el thunk arma un `FormData` con el campo `file` y lo manda con Axios sin escribir el `Content-Type`.
 

@@ -1,6 +1,7 @@
 // Reseñas en Redux: GET públicos (todas, las de un plato y las de un chef, cada uno en su array) y las escrituras.
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import axios from "axios";
+import { login, logout, register } from "./authSlice";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -131,6 +132,16 @@ const resenasSlice = createSlice({
       })
       .addCase(deleteResena.rejected, (state, action) => {
         state.errorEscritura = action.error.message;
+      })
+      // Un 401 viejo no debe cerrar la sesión siguiente. Las listas son públicas y no se vacían.
+      .addCase(logout, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(login.fulfilled, (state) => {
+        state.errorEscritura = null;
+      })
+      .addCase(register.fulfilled, (state) => {
+        state.errorEscritura = null;
       });
   },
 });

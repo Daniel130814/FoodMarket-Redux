@@ -14,7 +14,7 @@ import ResenasPanel from '../components/admin/ResenasPanel'
 import Dialog from '../components/comunes/Dialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
-import { deleteResena, fetchResenas } from '../components/Redux/resenasSlice'
+import { fetchResenas } from '../components/Redux/resenasSlice'
 import { fetchCategorias, createCategoria, updateCategoria, deleteCategoria } from '../components/Redux/categoriasSlice'
 import { fetchPagos, updateEstadoPago } from '../components/Redux/pagosSlice'
 import Alert from '../components/comunes/Alert'
@@ -25,7 +25,6 @@ import {
   updateRolUsuario,
   updateUsuario,
 } from '../components/Redux/usuariosSlice'
-import { mostrarAviso } from '../components/Redux/avisosSlice'
 
 // Texto fijo para el error de una escritura de categorías (el mensaje de Axios termina en el código HTTP).
 // operacion ('guardar' o 'eliminar') hace falta porque el 409 significa algo distinto en cada una.
@@ -147,12 +146,9 @@ function Admin({ onSesionVencida }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
 
-  // Las reseñas vienen del store (cada una trae el nombre de su plato y de quien la escribió).
+  // De las reseñas, la vista solo usa la cantidad y el error del borrado (para el 401); el resto lo lee ResenasPanel.
   const dispatch = useDispatch()
-  const { resenas, loading: cargandoResenas, error: errorResenas } = useSelector((state) => state.resenas)
-
-  // Diálogo de confirmación para eliminar una reseña: la reseña elegida o null si está cerrado.
-  const [resenaAEliminar, setResenaAEliminar] = useState(null)
+  const { resenas, errorEscritura: errorBorradoResena } = useSelector((state) => state.resenas)
 
   // Los pagos vienen del store; errorEscritura es el error del último cambio de estado.
   const {
@@ -256,14 +252,14 @@ function Admin({ onSesionVencida }) {
     dispatch(fetchCategorias())
   }, [dispatch])
 
-  // Un 401 en una escritura de categorías (token vencido) cierra la sesión.
+  // Un 401 en una escritura de categorías o al borrar una reseña (token vencido) cierra la sesión.
   useEffect(() => {
-    if (errorEscritura !== null && errorEscritura.includes('401')) {
+    if ([errorEscritura, errorBorradoResena].some((mensaje) => mensaje !== null && mensaje.includes('401'))) {
       onSesionVencida()
     }
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [errorEscritura])
+  }, [errorEscritura, errorBorradoResena])
 
   // El usuario se pide cada vez que se abre su detalle.
   useEffect(() => {
@@ -447,34 +443,6 @@ function Admin({ onSesionVencida }) {
   const ordenados = [...pagos].sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion))
   const pendientes = pagos.filter((pago) => pago.estado === 'PENDIENTE').length
 
-  // Elimina la reseña elegida (DELETE /resenas/{id}); el slice la saca de la lista. Los errores salen en el Toast.
-  const eliminarResena = () => {
-    const { id } = resenaAEliminar
-    setResenaAEliminar(null)
-
-    dispatch(deleteResena({ id, token })).then((resultado) => {
-      if (resultado.type === 'resenas/deleteResena/fulfilled') {
-        dispatch(mostrarAviso({ texto: 'Eliminaste la reseña', tipo: 'exito' }))
-        return
-      }
-      // El mensaje de Axios termina en el código HTTP ("Request failed with status code 403").
-      const mensaje = resultado.error.message
-      if (mensaje.includes('401')) {
-        onSesionVencida()
-        return
-      }
-      if (mensaje.includes('403')) {
-        dispatch(mostrarAviso({ texto: 'No tenés permisos para eliminar reseñas', tipo: 'error' }))
-        return
-      }
-      if (mensaje.includes('404')) {
-        dispatch(mostrarAviso({ texto: 'La reseña ya no existe', tipo: 'error' }))
-        return
-      }
-      dispatch(mostrarAviso({ texto: 'No pudimos eliminar la reseña', tipo: 'error' }))
-    })
-  }
-
   const pestanas = [
     { id: 'pagos', label: 'Pagos', count: pendientes },
     { id: 'usuarios', label: 'Usuarios', count: usuarios.length },
@@ -546,14 +514,10 @@ function Admin({ onSesionVencida }) {
           />
         )}
 
-        {pestana === 'resenas' && (
-          <ResenasPanel
-            resenas={resenas}
-            cargando={cargandoResenas}
-            error={errorResenas}
-            onEliminar={setResenaAEliminar}
-          />
-        )}
+        {/* hidden y no un condicional: así el panel no pierde su estado al cambiar de pestaña */}
+        <div hidden={pestana !== 'resenas'}>
+          <ResenasPanel />
+        </div>
       </div>
 
       {/* Diálogo de confirmación del pago; cerrado, los textos van vacíos (Dialog no dibuja nada con open en false) */}
@@ -605,17 +569,6 @@ function Admin({ onSesionVencida }) {
         cancelLabel="Cancelar"
         onConfirm={eliminarCategoria}
         onCancel={() => setCategoriaAEliminar(null)}
-      />
-
-      {/* Diálogo de confirmación para eliminar una reseña; cerrado, el título va vacío */}
-      <Dialog
-        open={resenaAEliminar !== null}
-        title={resenaAEliminar === null ? '' : `¿Eliminar la reseña de ${resenaAEliminar.platoNombre}?`}
-        message="La reseña se borra para todos y cambia la calificación del plato. No se puede deshacer."
-        confirmLabel="Eliminar"
-        cancelLabel="Cancelar"
-        onConfirm={eliminarResena}
-        onCancel={() => setResenaAEliminar(null)}
       />
     </>
   )

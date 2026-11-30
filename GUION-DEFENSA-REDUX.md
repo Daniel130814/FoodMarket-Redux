@@ -70,7 +70,7 @@ Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene 
 - **¿Por qué no hay `try/catch`?** Estilo de la profesora. Solo `login` y `register` lo usan, con `rejectWithValue`, para mostrar el mensaje del backend (credenciales inválidas, usuario duplicado).
 - **¿Cómo se actualiza la lista sin volver a pedirla?** Con lo que devuelve el backend en `fulfilled`: spread, `findIndex` o `filter`.
 - **¿Cómo se muestran los errores sin `rejectWithValue`?** El thunk solo guarda `"Request failed with status code 409"`; cada vista traduce el código a un texto en español. Se pierde el mensaje exacto del backend.
-- **¿Qué pasa con un 401?** Se cierra la sesión (`logout`) y se va a `/ingreso`. Lo detecta un efecto en la vista que mira `error` y `errorEscritura` del slice; en la cesta, la reseña y su borrado se mira el resultado del `dispatch`. El `Header` no lo maneja.
+- **¿Qué pasa con un 401?** Se cierra la sesión (`logout`) y se va a `/ingreso`. Lo detecta un efecto en la vista que mira `error` y `errorEscritura` del slice; en la cesta, la reseña y su borrado desde el detalle se mira el resultado del `dispatch`; en `/admin`, el borrado de reseñas también lo detecta un efecto de la vista. El `Header` no lo maneja.
 - **¿Por qué los slices privados escuchan el ingreso además de `logout`?** Un pedido que respondía después del `logout` dejaba un 401 viejo guardado y cerraba la sesión siguiente. Por eso se vacían con `logout`, `login.fulfilled` y `register.fulfilled`.
 - **¿Cómo vuelve el usuario después del login?** `Ingreso` y `Registro` leen `isAuthenticated`; un efecto navega a `location.state.from` (o `/`) con `replace`.
 - **¿Qué sigue sin Redux?** El estado de la interfaz de una sola pantalla: formularios, diálogos, pestañas y filtros.
@@ -79,6 +79,7 @@ Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene 
 - **¿Por qué `usuarios` tiene `loadingDetalle`?** Con un solo `loading`, abrir un usuario tapaba toda la vista de administración y cerraba el diálogo.
 - **¿Por qué quedan `.then` después de `dispatch`?** La regla es no usarlos. Quedan donde el paso siguiente depende del resultado (ver 3 ter), en la cesta, en el borrado de reseñas y en el aviso de pedidos por atender del `Header`.
 - **¿Cómo se entera la sesión de un cambio de perfil?** `authSlice` escucha `updateMiUsuario.fulfilled` y actualiza el nombre del `Header`.
+- **¿Qué componentes se conectan al store?** Los que leen datos o escriben, como `PostForm` y `PostList` de la demo (por ejemplo `ResenasPanel`). Los de presentación pura reciben props.
 - **¿Por qué hay tres listas de reseñas?** Con un solo array, una vista podía mostrar lo que había cargado otra. Cada GET escribe en la suya y `deleteResena` saca el id de las tres.
 - **¿Por qué el perfil del chef pide dos listas?** Muestra las reseñas del chef y, en cada tarjeta, las estrellas, que `PlatoRating` calcula con todas. Las del chef tienen `loadingChef` y `errorChef` para que la respuesta de una no apague la carga de la otra.
 - **¿Por qué `authSlice` separado de usuarios?** La sesión (quién está logueado, token, rol) no es la entidad usuarios del panel Admin.
