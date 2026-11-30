@@ -561,7 +561,7 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 19.6 `ResenaDialog` y `MisPedidos` muestran el 400 del backend ("El comentario contiene lenguaje no permitido") junto al comentario; el diálogo queda abierto hasta saber el resultado.
   - [x] 19.7 `MisPublicaciones` usa `PATCH /platos/{id}/stock` y `/estado` (y ya no pide las categorías): la fila se actualiza con el plato devuelto, sin `PUT` ni `GET`.
   - [x] 19.8 Esta documentación; se sacó la nota "no hay ventas por día" del Dashboard.
-  - **Sin hacer (a pedir, sin número):** favoritos (`GET`, `POST` y `DELETE /favoritos/{platoId}`, ya existen en el backend) y métricas del admin. Simplificar el Dashboard se hizo en el paso 22.
+  - **Sin hacer (a pedir, sin número):** métricas del admin. Los favoritos se hicieron en el paso 27 y simplificar el Dashboard, en el 22.
 
 - [x] **20 Nombres con sentido y `pending`/`rejected` en todos los thunks (24-25/11, clase del 24/11)**: un commit por sub-paso.
   - [x] 20.1 a 20.5 `items` pasa al nombre del dominio en cada slice y en todos sus consumidores: `platos` (`Catalogo`, `Inicio`, `PerfilChef`), `categorias` (`Catalogo`, `Inicio`, `PublicarPlato`), `ingredientes` (`PublicarPlato`), `resenas` (`PlatoRating`, `Inicio`, `Admin`, `DetallePlato` con el alias `resenasDelStore`, `PerfilChef`) y `subpedidos` (`Header`, `Dashboard`). Ya no queda ningún `items` de Redux (los `items` que quedan son de la cesta local).
@@ -620,13 +620,13 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 26.2 Textos del formulario y avisos que se cierran solos a los 5 segundos, con barra de tiempo: `avisosSlice` suma `visible` e `id`, y el temporizador (`setTimeout` y `clearTimeout`) está en un efecto de `App`. **El temporizador no se vio en clase** (aprobado por Daniel al portar la rama; el globito del `Header` sigue sin temporizador).
   - **Pendiente:** `ENDPOINTS-CAMBIOS.md` todavía describe los pagos con Mercado Pago.
 
-- [ ] **27 Favoritos de Martín (30/11)**, en la rama `favoritos-redux` (sale de `main`), a partir del pull request n.º 3 y adaptado a estas reglas. Excepción aprobada por Daniel a "nada nuevo después del 27/11":
+- [x] **27 Favoritos de Martín (30/11)**, en la rama `favoritos-redux` (sale de `main`), a partir del pull request n.º 3 y adaptado a estas reglas. Excepción aprobada por Daniel a "nada nuevo después del 27/11":
   - [x] 27.1 `favoritosSlice` (`fetchFavoritos`, `addFavorito` y `deleteFavorito`) en el store como `favoritos`, todavía sin usar. Sin `solicitudId`, `guardando` ni `cargados` de la versión original: queda con la forma de los demás slices.
   - [x] 27.2 `BotonFavorito` (conectado al store) en las tarjetas y el detalle. `App` carga los favoritos al iniciar sesión como CLIENTE (igual que la cesta), avisa los errores de guardar o quitar y cierra la sesión ante un 401 (suma un `eslint-disable`, decisión #10: son 14).
   - [x] 27.3 Vista `Favoritos` (`/favoritos`, CLIENTE) y enlace "Mis favoritos" del `Header`. La vista pide la lista en cada montaje; sin el botón "Actualizar favoritos" de la versión original.
-  - [ ] 27.4 Documentación y prueba con el backend real.
+  - [x] 27.4 Documentación y prueba con el backend real (CLIENTE y CHEF): guardar, ver la lista, quitar, persistencia al volver a ingresar, 409 con doble clic, 404, token vencido y CHEF sin corazones ni ruta; sin `GET` después de escribir. **Falta mirar Redux DevTools.** Las fotos de los platos respondían 404: la carpeta `uploads/imagenes` del backend estaba vacía.
 
-**`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.
+**`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front).
 
 ## 10. Antes de dar un paso por terminado
 

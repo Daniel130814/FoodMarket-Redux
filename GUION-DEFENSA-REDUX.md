@@ -58,6 +58,13 @@ Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene 
 - **Archivos:** el thunk arma un `FormData` con el campo `file`; no se escribe el `Content-Type`.
 - **El resto de las escrituras** hace `dispatch` y cierra el diálogo o el formulario, sin esperar.
 
+## 3 quater. Favoritos (solo CLIENTE)
+
+- **Cargar:** `App` hace `dispatch(fetchFavoritos({ token }))` al ingresar, como la cesta, porque el corazón está en varias vistas. `Mis favoritos` los vuelve a pedir cada vez que se abre.
+- **Guardar:** el backend devuelve solo ese plato y el reducer hace `[...state.favoritos, action.payload]`.
+- **Quitar:** responde `data: null`; el thunk devuelve el id y el reducer hace `filter`.
+- **Errores:** un efecto de `App` mira `error` y `errorEscritura`: avisa con un texto según el código y, ante un 401, cierra la sesión.
+
 ## 4. Por qué no hay Redux Persist ni `localStorage`
 
 - La profesora prohibió `localStorage` en esta entrega (por criterio del equipo, tampoco `sessionStorage` ni cookies).
