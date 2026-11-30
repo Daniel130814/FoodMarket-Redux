@@ -23,6 +23,17 @@ export const fetchPlatoById = createAsyncThunk(
   },
 );
 
+// Platos de un chef (filtro chefId del backend): van en platosDelChef para no pisar la lista del catálogo.
+export const fetchPlatosByChef = createAsyncThunk(
+  "platos/fetchPlatosByChef",
+  async (chefId) => {
+    const { data: cuerpo } = await axios.get(`${API_URL}/platos`, {
+      params: { chefId },
+    });
+    return cuerpo.data ?? []; // un chef sin platos visibles llega como null
+  },
+);
+
 // Plato destacado de la portada: el filtro `nombre` busca por coincidencia parcial; se queda con uno visible.
 export const fetchPlatoRecomendado = createAsyncThunk(
   "platos/fetchPlatoRecomendado",
@@ -45,6 +56,10 @@ const platosSlice = createSlice({
     recomendado: null,
     loading: false,
     error: null,
+    // Los platos del chef de PerfilChef: carga y error propios, como las reseñas por chef.
+    platosDelChef: [],
+    loadingDelChef: false,
+    errorDelChef: null,
   },
   reducers: {},
   extraReducers: (builder) => {
@@ -73,6 +88,19 @@ const platosSlice = createSlice({
       .addCase(fetchPlatoById.rejected, (state, action) => {
         state.loading = false;
         state.error = action.error.message;
+      })
+      .addCase(fetchPlatosByChef.pending, (state) => {
+        state.loadingDelChef = true;
+        state.errorDelChef = null;
+        state.platosDelChef = []; // evita mostrar los platos del chef anterior
+      })
+      .addCase(fetchPlatosByChef.fulfilled, (state, action) => {
+        state.loadingDelChef = false;
+        state.platosDelChef = action.payload;
+      })
+      .addCase(fetchPlatosByChef.rejected, (state, action) => {
+        state.loadingDelChef = false;
+        state.errorDelChef = action.error.message;
       })
       // No toca loading ni error de la lista. Sin pending: se conserva el recomendado anterior y la portada no parpadea.
       .addCase(fetchPlatoRecomendado.fulfilled, (state, action) => {

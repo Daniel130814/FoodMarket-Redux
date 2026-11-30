@@ -8,7 +8,7 @@ import ReviewList from '../components/platos/ReviewList'
 import EmptyState from '../components/comunes/EmptyState'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
-import { fetchPlatos } from '../components/Redux/platosSlice'
+import { fetchPlatosByChef } from '../components/Redux/platosSlice'
 import { fetchResenas, fetchResenasByChef } from '../components/Redux/resenasSlice'
 import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
 
@@ -23,7 +23,7 @@ function PerfilChef({ onAdd }) {
 
   // Los platos, las reseñas y los perfiles de chef vienen del store.
   const dispatch = useDispatch()
-  const { platos, loading: cargandoPlatos, error: errorPlatos } = useSelector((state) => state.platos)
+  const { platosDelChef, loadingDelChef: cargandoPlatos, errorDelChef: errorPlatos } = useSelector((state) => state.platos)
   const { resenasDelChef: resenas, loadingChef: cargandoResenas, errorChef: errorResenas } = useSelector((state) => state.resenas)
   const { chefProfiles, loading: cargandoPerfiles, error: errorPerfiles } = useSelector((state) => state.chefProfiles)
   const todasLasResenas = useSelector((state) => state.resenas.resenas)
@@ -34,7 +34,7 @@ function PerfilChef({ onAdd }) {
   // Al abrir o si cambia el chef: sus platos y sus reseñas. Rutas públicas: sin token.
   useEffect(() => {
     if (idValido) {
-      dispatch(fetchPlatos({ chefId }))
+      dispatch(fetchPlatosByChef(chefId))
       dispatch(fetchResenasByChef(chefId))
     }
   }, [dispatch, chefId, idValido])
@@ -72,7 +72,7 @@ function PerfilChef({ onAdd }) {
   }
 
   // Sin perfil ni platos no hay nada que mostrar: el chef no existe, no cocina o no tiene nada publicado.
-  if (!idValido || noExiste || (perfil === null && platos.length === 0)) {
+  if (!idValido || noExiste || (perfil === null && platosDelChef.length === 0)) {
     return (
       <EmptyState
         title="Este chef no está disponible"
@@ -124,11 +124,11 @@ function PerfilChef({ onAdd }) {
 
       <section className="mt-14" aria-labelledby="h-platos-chef">
         <h2 id="h-platos-chef" className="font-display text-headline-md text-primary">Lo que cocina</h2>
-        {platos.length === 0 ? (
+        {platosDelChef.length === 0 ? (
           <p className="mt-6 text-body-md text-on-surface-variant">Por ahora no tiene platos publicados.</p>
         ) : (
           <div className="mt-8 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-            {platos.map((plato) => (
+            {platosDelChef.map((plato) => (
               <PlatoCard key={plato.id} dish={plato} onAdd={onAdd} />
             ))}
           </div>
