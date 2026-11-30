@@ -12,10 +12,10 @@ import {
   updateChefProfile,
   updateFotoChef,
 } from '../components/Redux/chefProfilesSlice'
-import { fetchMiUsuario, updateMiUsuario, updatePassword } from '../components/Redux/usuariosSlice'
+import { fetchMiUsuario, updateMiUsuario } from '../components/Redux/usuariosSlice'
 import { mostrarAviso } from '../components/Redux/avisosSlice'
 
-// Texto fijo para el error al guardar los datos o la contraseña (el mensaje de Axios termina en el código HTTP).
+// Texto fijo para el error al guardar los datos de la cuenta (el mensaje de Axios termina en el código HTTP).
 const mensajeCuenta = (error) => {
   if (error.includes('Network')) {
     return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
@@ -40,15 +40,6 @@ const validar = (datos) => ({
   ...(datos.apellido.trim() === '' && { apellido: 'Escribí el apellido.' }),
   ...(!/\S+@\S+\.\S+/.test(datos.email.trim()) && { email: 'Escribí un correo válido.' }),
 })
-
-// Valida el cambio de contraseña (CambioPasswordRequest). "repetir" no existe en la API: se pide para evitar errores de tipeo.
-const validarPassword = (datos) => ({
-  ...(datos.actual === '' && { actual: 'Escribí tu contraseña actual.' }),
-  ...(datos.nueva.length < 8 && { nueva: 'La contraseña nueva tiene que tener al menos 8 caracteres.' }),
-  ...(datos.nueva.length >= 8 && datos.repetir !== datos.nueva && { repetir: 'Las contraseñas no coinciden.' }),
-})
-
-const PASSWORD_VACIA = { actual: '', nueva: '', repetir: '' }
 
 // Presentación del chef (ChefProfileRequest): los largos máximos son los del backend (ENDPOINTS-CAMBIOS.md); se validan
 // acá para avisar junto al campo antes de enviar.
@@ -122,12 +113,6 @@ function Perfil({ onSesionVencida }) {
   // Guardado en curso (evita el doble envío) y error del backend.
   const [guardando, setGuardando] = useState(false)
   const [errorGuardar, setErrorGuardar] = useState(null)
-
-  // Cambio de contraseña (independiente del formulario de datos): campos, errores por campo, error del backend y envío en curso.
-  const [formPassword, setFormPassword] = useState(PASSWORD_VACIA)
-  const [erroresPassword, setErroresPassword] = useState({})
-  const [errorPassword, setErrorPassword] = useState(null)
-  const [guardandoPassword, setGuardandoPassword] = useState(false)
 
   // Presentación del chef: la guardada sale del store (null si todavía no la creó).
   const dispatch = useDispatch()
@@ -302,50 +287,6 @@ function Perfil({ onSesionVencida }) {
     })
   }
 
-  // Handler de los inputs de la contraseña.
-  const handlePasswordChange = (event) => {
-    const { name, value } = event.target
-    setFormPassword({ ...formPassword, [name]: value })
-    if (erroresPassword[name]) {
-      setErroresPassword({ ...erroresPassword, [name]: null })
-    }
-  }
-
-  // Cambia la contraseña. La API no devuelve datos: se vacían los campos y el token sigue valiendo.
-  const handlePasswordSubmit = (event) => {
-    event.preventDefault()
-
-    const nuevosErrores = validarPassword(formPassword)
-    if (Object.keys(nuevosErrores).length > 0) {
-      setErroresPassword(nuevosErrores)
-      return
-    }
-
-    setGuardandoPassword(true)
-    setErrorPassword(null)
-    // .then para avisar que cambió o poner el error junto al campo.
-    dispatch(updatePassword({ actual: formPassword.actual, nueva: formPassword.nueva, token })).then((resultado) => {
-      setGuardandoPassword(false)
-      if (resultado.error === undefined) {
-        setFormPassword(PASSWORD_VACIA)
-        setErroresPassword({})
-        dispatch(mostrarAviso({ texto: 'Cambiaste tu contraseña', tipo: 'exito' }))
-        return
-      }
-      const mensaje = resultado.error.message
-      // Con 401 el efecto de arriba cierra la sesión.
-      if (mensaje.includes('401')) {
-        return
-      }
-      // Un 400 con la nueva ya validada suele ser la contraseña actual incorrecta: va junto a ese campo; el resto, en una alerta.
-      if (mensaje.includes('400')) {
-        setErroresPassword({ actual: 'La contraseña actual es incorrecta.' })
-        return
-      }
-      setErrorPassword(mensajeCuenta(mensaje))
-    })
-  }
-
   return (
     <>
       <h1 className="font-display text-display-lg-mobile text-primary lg:text-[52px] lg:leading-[56px]">Mi perfil</h1>
@@ -387,14 +328,7 @@ function Perfil({ onSesionVencida }) {
               />
             )}
 
-            <PasswordForm
-              datos={formPassword}
-              errores={erroresPassword}
-              error={errorPassword}
-              guardando={guardandoPassword}
-              onChange={handlePasswordChange}
-              onSubmit={handlePasswordSubmit}
-            />
+            <PasswordForm />
           </>
         )}
       </ContenidoAsync>
