@@ -439,7 +439,7 @@ Componentes compartidos, en subcarpetas de `src/components/` (imports como `../c
 - `cesta/`: `CartItem`, `QuantityStepper` (controlado: el valor viene por props), `OrderSummary`, `DomicilioPicker`, `DomicilioForm`.
 - `pedidos/`: `OrderCard`, `OrderTrack`, `SubPedidoCard`, `PedidosLista`, `ResenaDialog` (con el filtro de lenguaje ofensivo), `PagoDialog`, `MedioPagoSelect` (lo usan el checkout y `PagoDialog`).
 - `chef/`: `PublicationRow` (con la etiqueta "Stock bajo"), `StatCard` y `BarChart` (del dashboard), `ImageUrlList`, `ImageFilePicker`, `ChefProfileForm` (formulario de la presentación del chef en `Perfil`; el estado del formulario y los handlers viven en `Perfil.jsx`).
-- `auth/`: `RoleOption`, `RutaProtegida` (lee `state.auth` con `useSelector`), `PasswordForm` (conectado al store, paso 25.3.7) y `DatosCuentaForm` (de `Perfil`), `RegistroAside`.
+- `auth/`: `RoleOption`, `RutaProtegida` (lee `state.auth` con `useSelector`), `PasswordForm` y `DatosCuentaForm` (de `Perfil`, conectados al store en el paso 25.3), `RegistroAside`.
 - `Redux/` (3.ª entrega, carpeta plana): `store.js` y un slice por dominio, 14 en total (lista en 3.12; qué guarda cada uno y sus thunks, en el `README`).
 - `admin/`: `CategoriasPanel`, `PagosPanel`, `UsuariosPanel`, `ResenasPanel` (una por pestaña de `Admin`), `UsuarioDetalleDialog` y `CategoriaEditDialog`. Los seis están conectados al store y tienen su estado y sus handlers (paso 25.3); `Admin.jsx` pide las cuatro listas, muestra las pestañas y cierra la sesión ante un 401.
 
@@ -605,7 +605,8 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
     - [x] 25.3.6 `UsuariosPanel` (dibuja `UsuarioDetalleDialog`). `Admin.jsx` pasó de 624 a unas 135 líneas. Probado con un ADMIN y respuestas simuladas (401 contra el backend real). **Falta probar `/admin` con un ADMIN real y mirar Redux DevTools.**
     - [ ] 25.3.7 a 25.3.9 Lo mismo en `Perfil`, un commit por componente (plan aprobado):
       - [x] 25.3.7 `PasswordForm`.
-      - [ ] 25.3.8 `DatosCuentaForm` y 25.3.9 `ChefProfileForm`.
+      - [x] 25.3.8 `DatosCuentaForm`.
+      - [ ] 25.3.9 `ChefProfileForm`.
   - [ ] 25.4 Revisar los `.then` después de `dispatch` (lo que no sea necesario se propone antes de tocarlo).
 
 **`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.

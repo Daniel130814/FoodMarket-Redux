@@ -12,34 +12,8 @@ import {
   updateChefProfile,
   updateFotoChef,
 } from '../components/Redux/chefProfilesSlice'
-import { fetchMiUsuario, updateMiUsuario } from '../components/Redux/usuariosSlice'
+import { fetchMiUsuario } from '../components/Redux/usuariosSlice'
 import { mostrarAviso } from '../components/Redux/avisosSlice'
-
-// Texto fijo para el error al guardar los datos de la cuenta (el mensaje de Axios termina en el código HTTP).
-const mensajeCuenta = (error) => {
-  if (error.includes('Network')) {
-    return 'No pudimos conectar con el servidor. Revisá que el backend esté funcionando e intentá de nuevo.'
-  }
-  if (error.includes('403')) {
-    return 'No tenés permisos para modificar esta cuenta.'
-  }
-  return 'No pudimos guardar los cambios.'
-}
-
-const FORM_VACIO = { nombre: '', apellido: '', email: '' }
-
-const aFormulario = (usuario) => ({
-  nombre: usuario.nombre,
-  apellido: usuario.apellido,
-  email: usuario.email,
-})
-
-// Valida con las reglas de UserUpdateRequest (ENDPOINTS.md 3.2): un mensaje por campo con error.
-const validar = (datos) => ({
-  ...(datos.nombre.trim() === '' && { nombre: 'Escribí el nombre.' }),
-  ...(datos.apellido.trim() === '' && { apellido: 'Escribí el apellido.' }),
-  ...(!/\S+@\S+\.\S+/.test(datos.email.trim()) && { email: 'Escribí un correo válido.' }),
-})
 
 // Presentación del chef (ChefProfileRequest): los largos máximos son los del backend (ENDPOINTS-CAMBIOS.md); se validan
 // acá para avisar junto al campo antes de enviar.
@@ -105,15 +79,6 @@ function Perfil({ onSesionVencida }) {
     error: errorUsuario,
   } = useSelector((state) => state.usuarios)
 
-  // Lo que se escribió en los datos de la cuenta, o null si no se tocó nada: se muestra lo guardado.
-  const [edicion, setForm] = useState(null)
-  const form = edicion ?? (miUsuario === null ? FORM_VACIO : aFormulario(miUsuario))
-  const [errores, setErrores] = useState({})
-
-  // Guardado en curso (evita el doble envío) y error del backend.
-  const [guardando, setGuardando] = useState(false)
-  const [errorGuardar, setErrorGuardar] = useState(null)
-
   // Presentación del chef: la guardada sale del store (null si todavía no la creó).
   const dispatch = useDispatch()
   const rol = useSelector((state) => state.auth.user?.role)
@@ -161,54 +126,6 @@ function Perfil({ onSesionVencida }) {
     // onSesionVencida queda afuera de las dependencias: App la recrea en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorUsuario, errorCuenta, errorEscrituraChef])
-
-  // Handler de los inputs de datos; al corregir un campo limpia su error.
-  const handleChange = (event) => {
-    const { name, value } = event.target
-    setForm({ ...form, [name]: value })
-    if (errores[name]) {
-      setErrores({ ...errores, [name]: null })
-    }
-  }
-
-  // Guarda los datos de la cuenta: el slice actualiza el usuario (y el nombre del Header) sin volver a pedirlo.
-  const handleSubmit = (event) => {
-    event.preventDefault()
-
-    const nuevosErrores = validar(form)
-    if (Object.keys(nuevosErrores).length > 0) {
-      setErrores(nuevosErrores)
-      return
-    }
-
-    setGuardando(true)
-    setErrorGuardar(null)
-    const datos = {
-      nombre: form.nombre.trim(),
-      apellido: form.apellido.trim(),
-      email: form.email.trim(),
-    }
-    // .then para avisar que se guardó o poner el error junto al campo.
-    dispatch(updateMiUsuario({ datos, token })).then((resultado) => {
-      setGuardando(false)
-      if (resultado.error === undefined) {
-        setForm(null)
-        dispatch(mostrarAviso({ texto: 'Guardaste los cambios de tu perfil', tipo: 'exito' }))
-        return
-      }
-      const mensaje = resultado.error.message
-      // Con 401 el efecto de arriba cierra la sesión.
-      if (mensaje.includes('401')) {
-        return
-      }
-      // Un 400 ya validados los campos solo puede ser el correo repetido: va junto a ese campo; el resto, en una alerta.
-      if (mensaje.includes('400')) {
-        setErrores({ email: 'Ese correo ya lo usa otra cuenta.' })
-        return
-      }
-      setErrorGuardar(mensajeCuenta(mensaje))
-    })
-  }
 
   // Handler de los campos de la presentación del chef; al corregir un campo limpia su error.
   const handleChefChange = (event) => {
@@ -303,15 +220,7 @@ function Perfil({ onSesionVencida }) {
       >
         {miUsuario !== null && (
           <>
-            <DatosCuentaForm
-              usuario={miUsuario}
-              datos={form}
-              errores={errores}
-              error={errorGuardar}
-              guardando={guardando}
-              onChange={handleChange}
-              onSubmit={handleSubmit}
-            />
+            <DatosCuentaForm />
 
             {miUsuario.role === 'CHEF' && (
               <ChefProfileForm
