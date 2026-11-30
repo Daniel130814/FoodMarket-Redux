@@ -84,7 +84,7 @@ Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene 
 - **¿Por qué hay tres listas de reseñas?** Con un solo array, una vista podía mostrar lo que había cargado otra. Cada GET escribe en la suya y `deleteResena` saca el id de las tres.
 - **¿Por qué el perfil del chef pide dos listas?** Muestra las reseñas del chef y, en cada tarjeta, las estrellas, que `PlatoRating` calcula con todas. Las del chef tienen `loadingChef` y `errorChef` para que la respuesta de una no apague la carga de la otra.
 - **¿Por qué `authSlice` separado de usuarios?** La sesión (quién está logueado, token, rol) no es la entidad usuarios del panel Admin.
-- **¿Cómo se verificó?** En el navegador, la mayoría de los flujos contra el backend real. Con un backend simulado: `/admin` (usuarios, pagos y borrado de reseñas), reseñar y avanzar un pedido. **Falta repetirlos con el real y mirar las acciones en Redux DevTools** (`@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` o `/rejected`).
+- **¿Cómo se verificó?** En el navegador, la mayoría de los flujos contra el backend real. Con un backend simulado: `/admin` (usuarios, pagos, categorías y reseñas, también después de conectar sus componentes al store), reseñar y avanzar un pedido. **Falta repetirlos con el real y mirar las acciones en Redux DevTools** (`@@INIT`, `<dominio>/<accion>/pending` y `/fulfilled` o `/rejected`).
 
 ## 6. Preguntas para la profesora (consulta del lunes)
 
