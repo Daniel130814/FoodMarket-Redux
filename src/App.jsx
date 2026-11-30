@@ -237,7 +237,7 @@ function App() {
             {/* Públicas */}
             <Route path="/" element={<Inicio onAdd={agregarSegunSesion} />} />
             <Route path="/catalogo" element={<Catalogo onAdd={agregarSegunSesion} />} />
-            <Route path="/plato/:id" element={<DetallePlato onAdd={agregarSegunSesion} onSesionVencida={sesionVencida} onAviso={avisar} />} />
+            <Route path="/plato/:id" element={<DetallePlato onAdd={agregarSegunSesion} onSesionVencida={sesionVencida} />} />
             <Route path="/chef/:userId" element={<PerfilChef onAdd={agregarSegunSesion} />} />
 
             {/* CLIENTE */}

@@ -15,10 +15,11 @@ import { fetchPlatoById } from '../components/Redux/platosSlice'
 import Dialog from '../components/comunes/Dialog'
 import { deleteResena, fetchResenasByPlato } from '../components/Redux/resenasSlice'
 import { fetchChefProfiles } from '../components/Redux/chefProfilesSlice'
+import { mostrarAviso } from '../components/Redux/avisosSlice'
 
-// Props: onAdd (agregar a la cesta, lo resuelve App; la vista solo avisa y App decide si se puede); onSesionVencida (401) y
-// onAviso (Toast): para que el ADMIN elimine reseñas.
-function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
+// Props: onAdd (agregar a la cesta, lo resuelve App; la vista solo avisa y App decide si se puede) y onSesionVencida
+// (401, para cuando el ADMIN elimina reseñas).
+function DetallePlato({ onAdd, onSesionVencida }) {
   // Ojo: el id de la URL es un string.
   const { id } = useParams()
 
@@ -87,7 +88,7 @@ function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
 
     dispatch(deleteResena({ id: resenaId, token })).then((resultado) => {
       if (resultado.type === 'resenas/deleteResena/fulfilled') {
-        onAviso('Eliminaste la reseña')
+        dispatch(mostrarAviso({ texto: 'Eliminaste la reseña', tipo: 'exito' }))
         return
       }
       // El mensaje de Axios termina en el código HTTP ("Request failed with status code 403").
@@ -97,10 +98,10 @@ function DetallePlato({ onAdd, onSesionVencida, onAviso }) {
         return
       }
       if (mensaje.includes('403')) {
-        onAviso('No tenés permisos para eliminar reseñas', 'error')
+        dispatch(mostrarAviso({ texto: 'No tenés permisos para eliminar reseñas', tipo: 'error' }))
         return
       }
-      onAviso('No pudimos eliminar la reseña', 'error')
+      dispatch(mostrarAviso({ texto: 'No pudimos eliminar la reseña', tipo: 'error' }))
     })
   }
 
