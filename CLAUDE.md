@@ -405,7 +405,7 @@ Sin `cargandoSesion`: como la sesión no se restaura al recargar, no hay un esta
 
 - Tokens y estilos base en `tailwind.config.js` e `index.css` (clases propias: `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-quiet`, `.btn-sand`, `.btn-danger`, `.field`, `.chip`, `.badge-*`, `.qty`). **Los valores exactos están en esos archivos; no los inventes.**
 - Paleta: verde oliva oscuro (primario), fondo crema `#fcf9f0`, acento terracota `#c46a4a`. Tipografías: Newsreader (títulos), Sora (interfaz), Fraunces (logo). Íconos Material Symbols Outlined.
-- La carpeta `referencia-visual/` tiene los HTML del diseño: son **solo referencia visual y de estructura**, no son parte de la app y no se importan. Para armar una vista, leé el HTML correspondiente (ej: `detalle.html`) y convertilo a componentes JSX. Ignorá `referencia-visual/assets/app.js` (usa el DOM, está prohibido).
+- El diseño ya está pasado a componentes: para una pantalla nueva, tomá como referencia las vistas y los componentes existentes.
 - Responsive: probar en ancho móvil y de escritorio.
 
 ## 8. Mapa de vistas y componentes
