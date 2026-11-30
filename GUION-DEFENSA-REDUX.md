@@ -19,7 +19,7 @@
 | `pagos` | `pagos` (los propios o, para el ADMIN, todos) y `pagoActual` (pantalla de estado) | `fetchPagos`, `fetchPagoById`, `createPago`, `updateEstadoPago` |
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
-| `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`) | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
+| `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`), `visible` e `id` | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
 
 Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT. `misPlatos` está aparte de `platos` porque es otra funcionalidad (gestionar publicaciones, con token y escrituras) y no la lectura del catálogo.
 
@@ -78,6 +78,8 @@ Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene 
 - **¿Por qué el aviso (Toast) sí está en Redux?** Lo dispara cualquier vista y lo dibuja `App`: con `avisosSlice` no hace falta pasar una función por props. Son reducers síncronos, como `logout`. No se vacía al cerrar sesión, porque «Cerraste sesión» se muestra justo después.
 - **¿Por qué `errorEscritura` aparte de `error`?** Varias vistas ocultan la lista cuando `error` no es `null`; un borrado fallido no debe hacerla desaparecer.
 - **¿Por qué `usuarios` tiene `loadingDetalle`?** Con un solo `loading`, abrir un usuario tapaba toda la vista de administración y cerraba el diálogo.
+- **¿Cómo se cierra solo el aviso?** Un efecto de `App` arranca un `setTimeout` de 5 segundos cada vez que aparece uno y lo cancela con la función de limpieza si llega otro o se toca «Cerrar».
+- **¿Qué pasa con los datos de la tarjeta?** El pago es simulado: `PagoForm` valida el formato y los guarda solo en su `useState`. Al backend va el medio de pago, el pedido y `confirmarTarjeta`.
 - **¿Por qué quedan `.then` después de `dispatch`?** La regla es no usarlos. Quedan donde el paso siguiente depende del resultado (ver 3 ter), en la cesta, en el borrado de reseñas y en el aviso de pedidos por atender del `Header`.
 - **¿Cómo se entera la sesión de un cambio de perfil?** `authSlice` escucha `updateMiUsuario.fulfilled` y actualiza el nombre del `Header`.
 - **¿Qué componentes se conectan al store?** Los que leen datos o escriben, como `PostForm` y `PostList` de la demo: los paneles y diálogos de `/admin` (la vista solo pide las listas, muestra las pestañas y cierra la sesión ante un 401) y los tres formularios de Mi perfil. Los de presentación pura reciben props.

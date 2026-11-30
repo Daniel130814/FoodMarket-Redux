@@ -26,7 +26,7 @@ La app tiene tres tipos de cuenta, cada uno con su propio recorrido:
 
 Las tres cuentas pueden ver y editar sus propios datos y cambiar su contraseña en **Mi perfil** (haciendo clic en su nombre del Header).
 
-Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga y un administrador aprueba ese pago; recién entonces el chef puede empezar a prepararlo.
+Un pedido no sale de «Pendiente de confirmación» hasta que su pago queda aprobado: con tarjeta de crédito o débito la aprobación es simulada y sale al confirmar el formulario; con transferencia o efectivo la hace un administrador. Recién entonces el chef puede empezar a prepararlo. Los datos de la tarjeta no se envían ni se guardan.
 
 ## Rutas
 
@@ -79,7 +79,7 @@ Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axi
 | `pagos` | `pagos` (los propios o, para el ADMIN, todos) y `pagoActual` (pantalla de estado) | `fetchPagos`, `fetchPagoById`, `createPago`, `updateEstadoPago` |
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
-| `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`) | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
+| `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`), `visible` e `id` | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
 
 **Recorrido de un GET** (por ejemplo, el catálogo): la vista hace `dispatch(fetchPlatos(filtros))` en un `useEffect` → el thunk pide `GET /platos` con Axios → el slice pasa por `pending` (`loading = true`), `fulfilled` (`platos = action.payload`) o `rejected` (`error`) → la vista lee `{ platos, loading, error }` con `useSelector`. Las rutas públicas no mandan token; las privadas lo reciben en el argumento del thunk.
 
