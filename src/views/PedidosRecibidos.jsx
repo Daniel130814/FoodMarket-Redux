@@ -7,7 +7,7 @@ import Dialog from '../components/comunes/Dialog'
 import LoadingState from '../components/comunes/LoadingState'
 import ErrorState from '../components/comunes/ErrorState'
 import Alert from '../components/comunes/Alert'
-import { fetchSubpedidosChef, updateEstadoSubpedido } from '../components/Redux/subpedidosSlice'
+import { updateEstadoSubpedido } from '../components/Redux/subpedidosSlice'
 
 // Texto fijo para el error al avanzar un pedido (el mensaje de Axios termina en el código HTTP).
 const mensajeAvance = (error) => {
@@ -48,11 +48,9 @@ const ACCIONES = {
   ENVIADO: { siguiente: 'ENTREGADO', boton: 'Marcar entregado' },
 }
 
-// Props: onSesionVencida (401). El token y el userId (en la API el chefId es el id del usuario) salen del store.
+// Props: onSesionVencida (401). El token sale del store; los subpedidos también (los pide el Header).
 function PedidosRecibidos({ onSesionVencida }) {
-  // Token y userId del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
-  const userId = useSelector((state) => state.auth.user?.userId)
   // Los subpedidos vienen del store; errorEscritura es el error del último avance.
   const dispatch = useDispatch()
   const {
@@ -66,11 +64,6 @@ function PedidosRecibidos({ onSesionVencida }) {
 
   // Diálogo de confirmación: el subpedido a avanzar, o null si está cerrado.
   const [subPedidoAAvanzar, setSubPedidoAAvanzar] = useState(null)
-
-  // Al abrir: los subpedidos del chef (un chef solo puede pedir los suyos; si no, 403).
-  useEffect(() => {
-    dispatch(fetchSubpedidosChef({ token, userId }))
-  }, [dispatch, token, userId])
 
   // Un 401 al pedir o avanzar (token vencido) cierra la sesión.
   useEffect(() => {

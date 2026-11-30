@@ -1,10 +1,9 @@
-// Dashboard de ventas (/dashboard, solo CHEF): números y gráficos calculados con sus subpedidos (Redux, GET privado).
+// Dashboard de ventas (/dashboard, solo CHEF): números y gráficos calculados con sus subpedidos del store (los pide el Header).
 import { useEffect } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import ContenidoAsync from '../components/comunes/ContenidoAsync'
 import StatCard from '../components/chef/StatCard'
 import BarChart from '../components/chef/BarChart'
-import { fetchSubpedidosChef } from '../components/Redux/subpedidosSlice'
 
 // Estado -> texto, igual que en Pedidos recibidos.
 const ETIQUETAS_ESTADO = {
@@ -23,17 +22,9 @@ const formatear = (monto) => `$${monto.toLocaleString('es-AR')}`
 // Suma una lista de números.
 const sumar = (numeros) => numeros.reduce((total, numero) => total + numero, 0)
 
-// Props: onSesionVencida (401). El token y el userId salen del store.
+// Props: onSesionVencida (401). Los subpedidos salen del store: no se piden aquí.
 function Dashboard({ onSesionVencida }) {
-  const dispatch = useDispatch()
-  const token = useSelector((state) => state.auth.token)
-  const userId = useSelector((state) => state.auth.user?.userId)
   const { subpedidos: subPedidos, loading, error } = useSelector((state) => state.subpedidos)
-
-  // Al abrir: GET /subpedidos/chef/{userId}.
-  useEffect(() => {
-    dispatch(fetchSubpedidosChef({ token, userId }))
-  }, [dispatch, token, userId])
 
   // Un 401 (token vencido) cierra la sesión. El mensaje de Axios termina en el código HTTP.
   useEffect(() => {
