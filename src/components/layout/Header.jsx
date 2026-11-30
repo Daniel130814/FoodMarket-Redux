@@ -16,7 +16,10 @@ const ENLACES = [
 
 // Enlaces extra: cada rol ve solo los suyos.
 const ENLACES_POR_ROL = {
-  CLIENTE: [{ texto: 'Mis pedidos', ruta: '/pedidos' }],
+  CLIENTE: [
+    { texto: 'Mis pedidos', ruta: '/pedidos' },
+    { texto: 'Mis favoritos', ruta: '/favoritos' },
+  ],
   CHEF: [
     { texto: 'Mis publicaciones', ruta: '/mis-publicaciones' },
     { texto: 'Pedidos recibidos', ruta: '/pedidos-recibidos' },

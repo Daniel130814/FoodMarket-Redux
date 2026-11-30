@@ -41,6 +41,7 @@ Un pedido no sale de «Pendiente de confirmación» hasta que su pago queda apro
 | `/cesta`             | Cesta                                        | Cliente |
 | `/checkout`          | Elegir domicilio y confirmar el pedido       | Cliente |
 | `/pedidos`           | Mis pedidos: seguimiento, pago y reseñas     | Cliente |
+| `/favoritos` | Mis favoritos: los platos guardados con el corazón | Cliente |
 | `/pedidos/pago/:pagoId` | Estado de un pago | Cliente |
 | `/mis-publicaciones` | Platos del chef: stock, descuento, eliminar  | Chef    |
 | `/publicar`          | Publicar un plato nuevo                      | Chef    |

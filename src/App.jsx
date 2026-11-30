@@ -8,6 +8,7 @@ import Toast from './components/comunes/Toast'
 import RutaProtegida from './components/auth/RutaProtegida'
 import Inicio from './views/Inicio'
 import Catalogo from './views/Catalogo'
+import Favoritos from './views/Favoritos'
 import DetallePlato from './views/DetallePlato'
 import PerfilChef from './views/PerfilChef'
 import Carrito from './views/Carrito'
@@ -288,6 +289,10 @@ function App() {
             <Route path="/chef/:userId" element={<PerfilChef onAdd={agregarSegunSesion} />} />
 
             {/* CLIENTE */}
+            <Route
+              path="/favoritos"
+              element={protegida(['CLIENTE'], <Favoritos onAdd={agregarSegunSesion} />)}
+            />
             <Route
               path="/cesta"
               element={protegida(
