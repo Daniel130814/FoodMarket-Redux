@@ -34,6 +34,9 @@ import {
 } from './components/Redux/carritoSlice'
 import { cerrarAviso, mostrarAviso } from './components/Redux/avisosSlice'
 
+// Milisegundos que dura un aviso antes de cerrarse solo.
+const DURACION_AVISO = 5000
+
 // Los thunks solo guardan "Request failed with status code 400": se traduce por el código.
 const mensajeCarrito = (mensaje) => {
   if (mensaje === 'Network Error') {
@@ -60,8 +63,17 @@ function App() {
   // Sesión del store: user es null sin sesión, o { userId, role, nombre, ... }.
   const { token, user } = useSelector((state) => state.auth)
 
-  // Aviso del Toast: null o { texto, tipo } con tipo 'exito' o 'error'.
-  const { aviso } = useSelector((state) => state.avisos)
+  // Aviso del Toast: { texto, tipo } (o null si todavía no hubo ninguno), si se ve y su número.
+  const { aviso, visible, id: avisoId } = useSelector((state) => state.avisos)
+
+  // Cierra el aviso solo; si llega otro o se cierra antes, se cancela el temporizador anterior.
+  useEffect(() => {
+    if (!visible) {
+      return
+    }
+    const tiempo = setTimeout(() => dispatch(cerrarAviso()), DURACION_AVISO)
+    return () => clearTimeout(tiempo)
+  }, [avisoId, visible, dispatch])
 
   // Cierra la sesión por un 401 (token vencido) y manda a /ingreso, también desde una ruta pública.
   const sesionVencida = () => {
@@ -320,7 +332,14 @@ function App() {
   return (
     <>
       {pantalla()}
-      <Toast message={aviso?.texto ?? ''} tipo={aviso?.tipo} visible={aviso !== null} onClose={() => dispatch(cerrarAviso())} />
+      <Toast
+        message={aviso?.texto ?? ''}
+        tipo={aviso?.tipo}
+        visible={visible}
+        avisoId={avisoId}
+        duracion={DURACION_AVISO}
+        onClose={() => dispatch(cerrarAviso())}
+      />
     </>
   )
 }

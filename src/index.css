@@ -208,11 +208,16 @@ select.field { appearance: none; padding-right: 2.5rem; background-image: url("d
 /* ---------- Aviso / toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 1.5rem; z-index: 60; display: flex; align-items: center; gap: 0.75rem; max-width: calc(100vw - 2rem);
-  padding: 0.875rem 1.25rem; border-radius: 0.75rem; background: #31312b; color: #f4f1e8; box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.4);
+  padding: 0.875rem 1.25rem; border-radius: 0.75rem; overflow: hidden; background: #31312b; color: #f4f1e8; box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.4);
   font: 500 14px/20px Sora, sans-serif; transform: translate(-50%, 140%); opacity: 0; transition: transform 0.35s var(--ease), opacity 0.2s; pointer-events: none;
 }
 .toast.is-visible { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 .toast a { color: var(--sand); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.toast__barra {
+  position: absolute; inset: auto 0 0; height: 3px; transform-origin: left;
+  animation: tiempo-aviso var(--duracion-aviso) linear forwards;
+}
+@keyframes tiempo-aviso { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* ---------- Detalles ---------- */
 .rule { border: 0; border-top: 1px solid var(--line); }
@@ -295,6 +300,7 @@ details.faq summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+  .toast__barra { animation-duration: var(--duracion-aviso) !important; animation-timing-function: steps(5); }
   .hero-3d__float, .fondo-foto { animation: none; }
   .hero-3d:hover .hero-3d__scene { transform: none; }
 }
