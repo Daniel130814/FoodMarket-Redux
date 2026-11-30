@@ -267,7 +267,7 @@ function App() {
               path="/pedidos"
               element={protegida(
                 ['CLIENTE'],
-                <MisPedidos onSesionVencida={sesionVencida} onAviso={avisar} onVolverAPedir={volverAPedir} />
+                <MisPedidos onSesionVencida={sesionVencida} onVolverAPedir={volverAPedir} />
               )}
             />
 

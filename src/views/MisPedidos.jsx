@@ -12,6 +12,7 @@ import Alert from '../components/comunes/Alert'
 import { cancelarPedido, fetchPedidos } from '../components/Redux/pedidosSlice'
 import { createPago, fetchPagos } from '../components/Redux/pagosSlice'
 import { createResena } from '../components/Redux/resenasSlice'
+import { mostrarAviso } from '../components/Redux/avisosSlice'
 
 // Texto fijo para el error al cancelar un pedido (el mensaje de Axios termina en el código HTTP).
 const mensajeCancelacion = (error) => {
@@ -83,9 +84,9 @@ const ORDEN_ESTADOS = ['PENDIENTE', 'CONFIRMADO', 'EN_PREPARACION', 'ENVIADO', '
 // Pasos que dibuja OrderTrack.
 const PASOS_SEGUIMIENTO = ORDEN_ESTADOS.map((estado) => ({ estado, etiqueta: ETIQUETAS_ESTADO[estado] }))
 
-// Props: onSesionVencida (cierra la sesión ante un 401), onAviso (muestra un Toast), onVolverAPedir (App agrega los platos
-// a la cesta). El token sale del store.
-function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
+// Props: onSesionVencida (cierra la sesión ante un 401), onVolverAPedir (App agrega los platos a la cesta). El token sale
+// del store.
+function MisPedidos({ onSesionVencida, onVolverAPedir }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
   // Los pedidos vienen del store; errorEscritura es el error de la última cancelación.
@@ -216,7 +217,7 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
       if (resultado.error === undefined) {
         setPlatoAResenar(null)
         setPlatosResenados((actuales) => [...actuales, platoId])
-        onAviso(`Gracias por tu reseña de ${platoNombre}`)
+        dispatch(mostrarAviso({ texto: `Gracias por tu reseña de ${platoNombre}`, tipo: 'exito' }))
         return
       }
 
@@ -234,7 +235,7 @@ function MisPedidos({ onSesionVencida, onAviso, onVolverAPedir }) {
       if (mensaje.includes('409')) {
         setPlatosResenados((actuales) => [...actuales, platoId])
       }
-      onAviso(mensajeResena(mensaje), 'error')
+      dispatch(mostrarAviso({ texto: mensajeResena(mensaje), tipo: 'error' }))
     })
   }
 
