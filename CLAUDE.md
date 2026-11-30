@@ -607,7 +607,9 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
       - [x] 25.3.7 `PasswordForm`.
       - [x] 25.3.8 `DatosCuentaForm`.
       - [x] 25.3.9 `ChefProfileForm`. Probado en el navegador: contraseña y datos con el backend real (400 y 401); los casos de éxito y la presentación del chef, con respuestas simuladas. **Falta mirar Redux DevTools.**
-  - [ ] 25.4 Revisar los `.then` después de `dispatch` (lo que no sea necesario se propone antes de tocarlo).
+  - [x] 25.4 Revisados los 22 `.then` después de `dispatch`: **se dejan todos** (decisión de Daniel, 30/11).
+    - **Necesarios (14):** checkout → pago (2), `PublicarPlato` (4), `ChefProfileForm` (2), "Volver a pedir" en `App` (3), `MisPedidos` (reseña), `DatosCuentaForm` y `PasswordForm`.
+    - **Solo aviso o manejo de error (8):** la cesta en `App` (5, incluida su carga), el borrado de reseñas (`ResenasPanel` y `DetallePlato`) y el globito del `Header`. Sacarlos cambia lo que ve el usuario. El del borrado de reseñas se podría hacer como en categorías, a costa del aviso de éxito, de tocar `resenasSlice` y de otro `eslint-disable`.
 
 **`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.
 
