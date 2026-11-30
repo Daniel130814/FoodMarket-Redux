@@ -304,10 +304,7 @@ function App() {
               path="/perfil"
               element={protegida(
                 ['CLIENTE', 'CHEF', 'ADMIN'],
-                <Perfil
-                  onSesionVencida={sesionVencida}
-                  onAviso={avisar}
-                />
+                <Perfil onSesionVencida={sesionVencida} />
               )}
             />
 

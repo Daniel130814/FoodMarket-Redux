@@ -13,6 +13,7 @@ import {
   updateFotoChef,
 } from '../components/Redux/chefProfilesSlice'
 import { fetchMiUsuario, updateMiUsuario, updatePassword } from '../components/Redux/usuariosSlice'
+import { mostrarAviso } from '../components/Redux/avisosSlice'
 
 // Texto fijo para el error al guardar los datos o la contraseña (el mensaje de Axios termina en el código HTTP).
 const mensajeCuenta = (error) => {
@@ -102,8 +103,8 @@ const validarChef = (datos) => ({
   ...(datos.descripcion.length > MAX_TEXTO_CHEF && { descripcion: `Máximo ${MAX_TEXTO_CHEF} caracteres.` }),
 })
 
-// Props: onSesionVencida (401), onAviso (Toast). El token sale del store.
-function Perfil({ onSesionVencida, onAviso }) {
+// Props: onSesionVencida (401). El token sale del store.
+function Perfil({ onSesionVencida }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
   // La cuenta propia viene del store.
@@ -207,7 +208,7 @@ function Perfil({ onSesionVencida, onAviso }) {
       setGuardando(false)
       if (resultado.error === undefined) {
         setForm(null)
-        onAviso('Guardaste los cambios de tu perfil')
+        dispatch(mostrarAviso({ texto: 'Guardaste los cambios de tu perfil', tipo: 'exito' }))
         return
       }
       const mensaje = resultado.error.message
@@ -251,7 +252,7 @@ function Perfil({ onSesionVencida, onAviso }) {
     setGuardandoChef(false)
     setFormChef(null)
     setFotoArchivo(null)
-    onAviso(texto)
+    dispatch(mostrarAviso({ texto, tipo: 'exito' }))
   }
 
   // Guarda la presentación: POST la primera vez y PUT (con el id del perfil) después; si hay foto elegida, la sube a
@@ -328,7 +329,7 @@ function Perfil({ onSesionVencida, onAviso }) {
       if (resultado.error === undefined) {
         setFormPassword(PASSWORD_VACIA)
         setErroresPassword({})
-        onAviso('Cambiaste tu contraseña')
+        dispatch(mostrarAviso({ texto: 'Cambiaste tu contraseña', tipo: 'exito' }))
         return
       }
       const mensaje = resultado.error.message
