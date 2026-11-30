@@ -8,6 +8,7 @@ import Toast from './components/comunes/Toast'
 import RutaProtegida from './components/auth/RutaProtegida'
 import Inicio from './views/Inicio'
 import Catalogo from './views/Catalogo'
+import Favoritos from './views/Favoritos'
 import DetallePlato from './views/DetallePlato'
 import PerfilChef from './views/PerfilChef'
 import Carrito from './views/Carrito'
@@ -23,6 +24,7 @@ import PedidosRecibidos from './views/PedidosRecibidos'
 import Perfil from './views/Perfil'
 import NoEncontrado from './views/NoEncontrado'
 import { logout } from './components/Redux/authSlice'
+import { fetchFavoritos } from './components/Redux/favoritosSlice'
 import {
   addItemCarrito,
   carritoVaciado,
@@ -57,6 +59,7 @@ function App() {
 
   // Sesión del store: user es null sin sesión, o { userId, role, nombre, ... }.
   const { token, user } = useSelector((state) => state.auth)
+  const esCliente = user?.role === 'CLIENTE'
 
   // Aviso del Toast: null o { texto, tipo } con tipo 'exito' o 'error'.
   const [aviso, setAviso] = useState(null)
@@ -179,6 +182,13 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token, dispatch])
 
+  // Una carga por sesión para que las tarjetas y el detalle conozcan los platos guardados.
+  useEffect(() => {
+    if (esCliente) {
+      dispatch(fetchFavoritos({ token }))
+    }
+  }, [dispatch, esCliente, token])
+
   // "Salir": cierra la sesión y va al inicio (sin el navigate, RutaProtegida lo mandaría a /ingreso).
   const salir = () => {
     dispatch(logout())
@@ -231,7 +241,7 @@ function App() {
     return (
       <>
         <a className="skip-link" href="#contenido">Ir al contenido</a>
-        <Header onLogout={salir} onAviso={avisar} />
+        <Header onLogout={salir} onAviso={avisar} onSesionVencida={sesionVencida} />
         <main id="contenido" className="mx-auto max-w-shell px-5 py-10 lg:px-12">
           <Routes>
             {/* Públicas */}
@@ -241,6 +251,10 @@ function App() {
             <Route path="/chef/:userId" element={<PerfilChef onAdd={agregarSegunSesion} />} />
 
             {/* CLIENTE */}
+            <Route
+              path="/favoritos"
+              element={protegida(['CLIENTE'], <Favoritos onAdd={agregarSegunSesion} />)}
+            />
             <Route
               path="/cesta"
               element={protegida(

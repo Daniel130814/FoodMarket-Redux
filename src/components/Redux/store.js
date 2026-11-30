@@ -8,6 +8,7 @@ import ingredientesReducer from "./ingredientesSlice";
 import resenasReducer from "./resenasSlice";
 import subpedidosReducer from "./subpedidosSlice";
 import carritoReducer from "./carritoSlice";
+import favoritosReducer from "./favoritosSlice";
 import chefProfilesReducer from "./chefProfilesSlice";
 import domiciliosReducer from "./domiciliosSlice";
 import pedidosReducer from "./pedidosSlice";
@@ -24,6 +25,7 @@ export const store = configureStore({
     resenas: resenasReducer,
     subpedidos: subpedidosReducer,
     carrito: carritoReducer,
+    favoritos: favoritosReducer,
     chefProfiles: chefProfilesReducer,
     domicilios: domiciliosReducer,
     pedidos: pedidosReducer,

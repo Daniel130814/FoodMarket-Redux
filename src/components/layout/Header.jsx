@@ -15,7 +15,10 @@ const ENLACES = [
 
 // Enlaces extra: cada rol ve solo los suyos.
 const ENLACES_POR_ROL = {
-  CLIENTE: [{ texto: 'Mis pedidos', ruta: '/pedidos' }],
+  CLIENTE: [
+    { texto: 'Mis pedidos', ruta: '/pedidos' },
+    { texto: 'Mis favoritos', ruta: '/favoritos' },
+  ],
   CHEF: [
     { texto: 'Mis publicaciones', ruta: '/mis-publicaciones' },
     { texto: 'Pedidos recibidos', ruta: '/pedidos-recibidos' },
@@ -28,10 +31,27 @@ const ENLACES_POR_ROL = {
 const contarNuevos = (subPedidos) =>
   subPedidos.filter((subPedido) => subPedido.estado === 'PENDIENTE' || subPedido.estado === 'CONFIRMADO').length
 
-// Props: onLogout (App cierra la sesión), onAviso (Toast). La sesión y la cesta se leen del store.
-function Header({ onLogout, onAviso }) {
+// Los errores de Axios traen el código HTTP en el mensaje.
+const mensajeFavoritos = (mensaje) => {
+  if (mensaje.includes('409')) {
+    return 'El plato ya está en tus favoritos.'
+  }
+  if (mensaje.includes('404')) {
+    return 'El plato dejó de estar disponible o ya no está en tus favoritos.'
+  }
+  if (mensaje.includes('403')) {
+    return 'No tenés permisos para modificar favoritos.'
+  }
+  return 'No pudimos actualizar tus favoritos. Intentá de nuevo.'
+}
+
+// Props: onLogout (cerrar sesión), onAviso (Toast), onSesionVencida (401).
+function Header({ onLogout, onAviso, onSesionVencida }) {
   // Usuario logueado (null sin sesión): decide qué se muestra.
   const sesion = useSelector((state) => state.auth.user)
+  const esCliente = sesion?.role === 'CLIENTE'
+  const { error: errorFavoritos, errorEscritura: errorEscrituraFavoritos } =
+    useSelector((state) => state.favoritos)
 
   // Insignia de la cesta: unidades, no cantidad de platos distintos.
   const { carrito } = useSelector((state) => state.carrito)
@@ -59,6 +79,22 @@ function Header({ onLogout, onAviso }) {
     // nuevos y onAviso quedan afuera de las dependencias: se leen al momento de pedir y no deben volver a disparar el GET.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, esChef, token, userId, pathname])
+
+  // Los corazones aparecen en varias vistas, por eso el aviso de escritura se maneja acá.
+  useEffect(() => {
+    if (!esCliente) {
+      return
+    }
+    if (errorFavoritos?.includes('401') || errorEscrituraFavoritos?.includes('401')) {
+      onSesionVencida()
+      return
+    }
+    if (errorEscrituraFavoritos !== null) {
+      onAviso(mensajeFavoritos(errorEscrituraFavoritos), 'error')
+    }
+    // Los handlers de App cambian en cada render y el aviso se repetiría.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esCliente, errorFavoritos, errorEscrituraFavoritos])
 
   // Enlaces comunes más los del rol (sin sesión, solo los comunes); "Pedidos recibidos" lleva el globito.
   const enlacesDelRol = sesion === null ? [] : ENLACES_POR_ROL[sesion.role]

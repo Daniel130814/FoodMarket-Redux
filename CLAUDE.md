@@ -556,7 +556,8 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 19.6 `ResenaDialog` y `MisPedidos` muestran el 400 del backend ("El comentario contiene lenguaje no permitido") junto al comentario; el diálogo queda abierto hasta saber el resultado.
   - [x] 19.7 `MisPublicaciones` usa `PATCH /platos/{id}/stock` y `/estado` (y ya no pide las categorías): la fila se actualiza con el plato devuelto, sin `PUT` ni `GET`.
   - [x] 19.8 Esta documentación; se sacó la nota "no hay ventas por día" del Dashboard.
-  - **Sin hacer (a pedir, sin número):** favoritos (`GET`, `POST` y `DELETE /favoritos/{platoId}`, ya existen en el backend) y métricas del admin. Simplificar el Dashboard se hizo en el paso 22.
+  - **Favoritos:** `favoritosSlice` carga `GET /favoritos` al iniciar sesión como cliente. Las tarjetas, el detalle y `/favoritos` comparten el listado. `POST` y `DELETE /favoritos/{platoId}` actualizan el store con el resultado de la escritura.
+  - **Sin hacer:** métricas del admin. Simplificar el Dashboard se hizo en el paso 22.
 
 - [x] **20 Nombres con sentido y `pending`/`rejected` en todos los thunks (24-25/11, clase del 24/11)**: un commit por sub-paso.
   - [x] 20.1 a 20.5 `items` pasa al nombre del dominio en cada slice y en todos sus consumidores: `platos` (`Catalogo`, `Inicio`, `PerfilChef`), `categorias` (`Catalogo`, `Inicio`, `PublicarPlato`), `ingredientes` (`PublicarPlato`), `resenas` (`PlatoRating`, `Inicio`, `Admin`, `DetallePlato` con el alias `resenasDelStore`, `PerfilChef`) y `subpedidos` (`Header`, `Dashboard`). Ya no queda ningún `items` de Redux (los `items` que quedan son de la cesta local).
@@ -587,7 +588,7 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 24.2 Reseñas en `resenas`, `resenasDelPlato` y `resenasDelChef`; `PerfilChef` pide también todas, para las estrellas de sus tarjetas.
   - [x] 24.3 Pruebas y documentación. **Con el backend real (CHEF y CLIENTE):** crear un plato con foto, editarlo sumando otra, stock, pausar, reactivar, poner y quitar descuento, eliminar con el plato en una cesta (queda pausado) y sin historial (desaparece); reseñas en el detalle y en el perfil del chef; estrellas en catálogo e inicio. **Borrar reseñas como ADMIN (200, 403 y 401), contra respuestas simuladas.** Las acciones se registraron desde la página; **falta mirarlas en Redux DevTools.**
 
-**`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me`, `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front) y los favoritos.
+**`TODO(backend)` que siguen abiertos:** el origen y la distancia de cada ingrediente (`IngredientTrace`, la API no los tiene); revisar `palabras-prohibidas-es.txt` del backend (propuesta inicial, pendiente de revisión de Daniel). La foto del chef desde el equipo (`PUT /chef-profiles/{id}/foto`) ya se probó con el backend real (29/11). **Endpoints que ya existen y el front todavía no usa** (mejoras opcionales): `GET /chef-profiles/user/{userId}` (hoy `PerfilChef` y `DetallePlato` listan todos los perfiles y buscan), `GET /subpedidos/me` y `GET /subpedidos/chef/{id}/pendientes` (el globito cuenta los subpedidos en el front).
 
 ## 10. Antes de dar un paso por terminado
 

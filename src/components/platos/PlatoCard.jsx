@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Button from '../comunes/Button'
+import BotonFavorito from './BotonFavorito'
 import PlatoRating from './PlatoRating'
 
 // Tarjeta de un plato (catálogo e inicio). Props: dish (PlatoResponse), onAdd (plato, cantidad; la tarjeta solo avisa).
@@ -14,22 +15,25 @@ function PlatoCard({ dish, onAdd }) {
 
   return (
     <article className="dish flex flex-col" data-state={state}>
-      <Link
-        to={`/plato/${id}`}
-        className="dish__media relative block aspect-[4/3] overflow-hidden rounded-lg sm:aspect-[4/5] bg-surface-container"
-      >
-        {/* Un plato puede venir sin imágenes: se muestra un ícono */}
-        {imagenesUrls.length > 0 ? (
-          <img src={imagenesUrls[0]} alt={nombre} className="h-full w-full object-cover" />
-        ) : (
-          <span className="grid h-full w-full place-items-center text-on-surface-variant" aria-hidden="true">
-            <span className="material-symbols-outlined text-[48px]">restaurant</span>
-          </span>
-        )}
-        {state === 'soldout' && (
-          <span className="badge badge-dark absolute left-3 top-3">Agotado</span>
-        )}
-      </Link>
+      <div className="relative">
+        <Link
+          to={`/plato/${id}`}
+          className="dish__media relative block aspect-[4/3] overflow-hidden rounded-lg sm:aspect-[4/5] bg-surface-container"
+        >
+          {/* Un plato puede venir sin imágenes: se muestra un ícono */}
+          {imagenesUrls.length > 0 ? (
+            <img src={imagenesUrls[0]} alt={nombre} className="h-full w-full object-cover" />
+          ) : (
+            <span className="grid h-full w-full place-items-center text-on-surface-variant" aria-hidden="true">
+              <span className="material-symbols-outlined text-[48px]">restaurant</span>
+            </span>
+          )}
+          {state === 'soldout' && (
+            <span className="badge badge-dark absolute left-3 top-3">Agotado</span>
+          )}
+        </Link>
+        <BotonFavorito plato={dish} compacto className="absolute right-3 top-3" />
+      </div>
       <div className="mt-4 flex flex-1 flex-col gap-2">
         <span className="truncate text-label-md text-on-surface-variant">{chefNombre}</span>
         <h3 className="dish__title font-display text-title-md text-primary">
