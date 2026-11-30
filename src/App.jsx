@@ -33,6 +33,8 @@ import {
   updateItemCarrito,
 } from './components/Redux/carritoSlice'
 
+const DURACION_AVISO = 5000
+
 // Los thunks solo guardan "Request failed with status code 400": se traduce por el código.
 const mensajeCarrito = (mensaje) => {
   if (mensaje === 'Network Error') {
@@ -59,16 +61,30 @@ function App() {
   // Sesión del store: user es null sin sesión, o { userId, role, nombre, ... }.
   const { token, user } = useSelector((state) => state.auth)
 
-  // Aviso del Toast: null o { texto, tipo } con tipo 'exito' o 'error'.
-  const [aviso, setAviso] = useState(null)
+  // Cada aviso tiene su propio id para que la barra vuelva a empezar aunque se repita el mensaje.
+  const [aviso, setAviso] = useState({ id: 0, visible: false })
 
-  // Muestra un aviso; los de error pasan 'error' para que el Toast cambie el ícono.
-  const avisar = (texto, tipo = 'exito') => setAviso({ texto, tipo })
+  const avisar = (texto, tipo = 'exito') => {
+    setAviso((actual) => ({ texto, tipo, visible: true, id: actual.id + 1 }))
+  }
+
+  const cerrarAviso = () => setAviso((actual) => ({ ...actual, visible: false }))
+
+  // Al cerrar o reemplazar el aviso, se cancela el temporizador anterior.
+  useEffect(() => {
+    if (!aviso.visible) {
+      return
+    }
+    const tiempo = setTimeout(() => {
+      setAviso((actual) => (actual.id === aviso.id ? { ...actual, visible: false } : actual))
+    }, DURACION_AVISO)
+    return () => clearTimeout(tiempo)
+  }, [aviso])
 
   // Cierra la sesión por un 401 (token vencido) y manda a /ingreso, también desde una ruta pública.
   const sesionVencida = () => {
     dispatch(logout()) // carritoSlice escucha el logout y vacía la cesta
-    setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+    avisar('Tu sesión venció, ingresá de nuevo', 'error')
     // from: para volver acá después de ingresar.
     navigate('/ingreso', { state: { from: location.pathname } })
   }
@@ -169,11 +185,11 @@ function App() {
       if (resultado.error.message.includes('401')) {
         // Lo mismo que sesionVencida, en línea (esa función no puede ir en las dependencias).
         dispatch(logout())
-        setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+        avisar('Tu sesión venció, ingresá de nuevo', 'error')
         navigate('/ingreso')
         return
       }
-      setAviso({ texto: mensajeCarrito(resultado.error.message), tipo: 'error' })
+      avisar(mensajeCarrito(resultado.error.message), 'error')
     })
     // navigate queda afuera: cambia en cada navegación y se volvería a pedir la cesta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -333,7 +349,14 @@ function App() {
   return (
     <>
       {pantalla()}
-      <Toast message={aviso?.texto ?? ''} tipo={aviso?.tipo} visible={aviso !== null} onClose={() => setAviso(null)} />
+      <Toast
+        message={aviso.texto}
+        tipo={aviso.tipo}
+        visible={aviso.visible}
+        avisoId={aviso.id}
+        duracion={DURACION_AVISO}
+        onClose={cerrarAviso}
+      />
     </>
   )
 }
