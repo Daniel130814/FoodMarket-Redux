@@ -593,7 +593,9 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 25.1 `avisosSlice`: el Toast sale de `App.jsx` y desaparecen las props `onAviso`.
     - [x] 25.1.1 Slice en el store; `App.jsx` lee `state.avisos` y despacha `mostrarAviso` y `cerrarAviso`.
     - [x] 25.1.2 Un commit por vista: `Header`, `DetallePlato`, `MisPedidos`, `Admin`, `PublicarPlato` (solo el aviso), `Perfil` y `Checkout`; con la última se borró `avisar`. Probado en el navegador: contra el backend real, el `Toast` de la cesta, de la sesión y de `Perfil`; con respuestas simuladas, los avisos de las vistas. **Falta mirar `avisos/mostrarAviso` en Redux DevTools.**
-  - [ ] 25.2 Quitar los `eslint-disable` de `react-hooks/exhaustive-deps` que no dependan del 401 (esos quedan pendientes de la decisión #10).
+  - [x] 25.2 Revisados los 12 `eslint-disable` de `react-hooks/exhaustive-deps` (con `npx eslint --no-inline-config src`): **no se quitó ninguno**, porque ninguno sale sin cambiar el comportamiento.
+    - **Pendientes de la decisión #10 (11):** en `App.jsx` falta `navigate` (cambia en cada navegación y se volvería a pedir la cesta). En `Admin` (3), `Checkout`, `Dashboard`, `MisPedidos`, `MisPublicaciones`, `PedidosRecibidos`, `Perfil` y `PublicarPlato` falta `onSesionVencida` (`App` la crea de nuevo en cada render y `useCallback` no se usa).
+    - **Fuera del 401 (1):** en `Header` falta `nuevos`; agregarlo repetiría `GET /subpedidos` cada vez que cambia la cantidad, incluso después de avanzar un pedido.
   - [ ] 25.3 Conectar al store los paneles y diálogos de `Admin` (primero el plan, con el OK de Daniel).
   - [ ] 25.4 Revisar los `.then` después de `dispatch` (lo que no sea necesario se propone antes de tocarlo).
 
