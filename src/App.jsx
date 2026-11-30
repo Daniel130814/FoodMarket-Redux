@@ -298,7 +298,7 @@ function App() {
               path="/admin"
               element={protegida(
                 ['ADMIN'],
-                <Admin onSesionVencida={sesionVencida} onAviso={avisar} />
+                <Admin onSesionVencida={sesionVencida} />
               )}
             />
 

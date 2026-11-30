@@ -25,6 +25,7 @@ import {
   updateRolUsuario,
   updateUsuario,
 } from '../components/Redux/usuariosSlice'
+import { mostrarAviso } from '../components/Redux/avisosSlice'
 
 // Texto fijo para el error de una escritura de categorías (el mensaje de Axios termina en el código HTTP).
 // operacion ('guardar' o 'eliminar') hace falta porque el 409 significa algo distinto en cada una.
@@ -141,8 +142,8 @@ const validarEdicion = (datos) => ({
   ...(!/\S+@\S+\.\S+/.test(datos.email.trim()) && { email: 'Escribí un correo válido.' }),
 })
 
-// Props: onSesionVencida (cierra la sesión ante un 401), onAviso (muestra un Toast). El token sale del store.
-function Admin({ onSesionVencida, onAviso }) {
+// Props: onSesionVencida (cierra la sesión ante un 401). El token sale del store.
+function Admin({ onSesionVencida }) {
   // Token del store (ruta privada).
   const token = useSelector((state) => state.auth.token)
 
@@ -453,7 +454,7 @@ function Admin({ onSesionVencida, onAviso }) {
 
     dispatch(deleteResena({ id, token })).then((resultado) => {
       if (resultado.type === 'resenas/deleteResena/fulfilled') {
-        onAviso('Eliminaste la reseña')
+        dispatch(mostrarAviso({ texto: 'Eliminaste la reseña', tipo: 'exito' }))
         return
       }
       // El mensaje de Axios termina en el código HTTP ("Request failed with status code 403").
@@ -463,14 +464,14 @@ function Admin({ onSesionVencida, onAviso }) {
         return
       }
       if (mensaje.includes('403')) {
-        onAviso('No tenés permisos para eliminar reseñas', 'error')
+        dispatch(mostrarAviso({ texto: 'No tenés permisos para eliminar reseñas', tipo: 'error' }))
         return
       }
       if (mensaje.includes('404')) {
-        onAviso('La reseña ya no existe', 'error')
+        dispatch(mostrarAviso({ texto: 'La reseña ya no existe', tipo: 'error' }))
         return
       }
-      onAviso('No pudimos eliminar la reseña', 'error')
+      dispatch(mostrarAviso({ texto: 'No pudimos eliminar la reseña', tipo: 'error' }))
     })
   }
 
