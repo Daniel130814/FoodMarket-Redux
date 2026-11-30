@@ -13,6 +13,7 @@ import domiciliosReducer from "./domiciliosSlice";
 import pedidosReducer from "./pedidosSlice";
 import pagosReducer from "./pagosSlice";
 import usuariosReducer from "./usuariosSlice";
+import avisosReducer from "./avisosSlice";
 
 export const store = configureStore({
   reducer: {
@@ -29,5 +30,6 @@ export const store = configureStore({
     pedidos: pedidosReducer,
     pagos: pagosReducer,
     usuarios: usuariosReducer,
+    avisos: avisosReducer,
   },
 });

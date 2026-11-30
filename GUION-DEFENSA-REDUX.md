@@ -19,8 +19,9 @@
 | `pagos` | `pagos` (los propios o, para el ADMIN, todos) | `fetchPagos`, `createPago`, `updateEstadoPago` |
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
+| `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`) | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
 
-Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT. `misPlatos` está aparte de `platos` porque es otra funcionalidad (gestionar publicaciones, con token y escrituras) y no la lectura del catálogo.
+Todo el acceso al backend está en estos slices. Salvo `avisos`, cada uno tiene `loading` y `error` globales y los nombres del dominio (no `items`, clase del 24/11). Un slice por funcionalidad, no por tipo de usuario: el rol lo resuelve el JWT. `misPlatos` está aparte de `platos` porque es otra funcionalidad (gestionar publicaciones, con token y escrituras) y no la lectura del catálogo.
 
 ## 2. Recorrido de un GET (el catálogo)
 
@@ -72,7 +73,8 @@ Todo el acceso al backend está en estos slices. Cada uno tiene `loading` y `err
 - **¿Qué pasa con un 401?** Se cierra la sesión (`logout`) y se va a `/ingreso`. Lo detecta un efecto en la vista que mira `error` y `errorEscritura` del slice; en la cesta, la reseña y su borrado se mira el resultado del `dispatch`. El `Header` no lo maneja.
 - **¿Por qué los slices privados escuchan el ingreso además de `logout`?** Un pedido que respondía después del `logout` dejaba un 401 viejo guardado y cerraba la sesión siguiente. Por eso se vacían con `logout`, `login.fulfilled` y `register.fulfilled`.
 - **¿Cómo vuelve el usuario después del login?** `Ingreso` y `Registro` leen `isAuthenticated`; un efecto navega a `location.state.from` (o `/`) con `replace`.
-- **¿Qué sigue sin Redux?** Solo el estado de la interfaz: el aviso (Toast), formularios, diálogos, pestañas y filtros.
+- **¿Qué sigue sin Redux?** El estado de la interfaz de una sola pantalla: formularios, diálogos, pestañas y filtros.
+- **¿Por qué el aviso (Toast) sí está en Redux?** Lo dispara cualquier vista y lo dibuja `App`: con `avisosSlice` no hace falta pasar una función por props. Son reducers síncronos, como `logout`. No se vacía al cerrar sesión, porque «Cerraste sesión» se muestra justo después.
 - **¿Por qué `errorEscritura` aparte de `error`?** Varias vistas ocultan la lista cuando `error` no es `null`; un borrado fallido no debe hacerla desaparecer.
 - **¿Por qué `usuarios` tiene `loadingDetalle`?** Con un solo `loading`, abrir un usuario tapaba toda la vista de administración y cerraba el diálogo.
 - **¿Por qué quedan `.then` después de `dispatch`?** La regla es no usarlos. Quedan donde el paso siguiente depende del resultado (ver 3 ter), en la cesta, en el borrado de reseñas y en el aviso de pedidos por atender del `Header`.

@@ -1,5 +1,5 @@
-// Raíz de la app: define las rutas, los handlers de la cesta y el aviso (Toast); la sesión y la cesta viven en Redux.
-import { useEffect, useState } from 'react'
+// Raíz de la app: define las rutas y los handlers de la cesta y dibuja el Toast; sesión, cesta y aviso viven en Redux.
+import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import Header from './components/layout/Header'
@@ -31,6 +31,7 @@ import {
   fetchCarrito,
   updateItemCarrito,
 } from './components/Redux/carritoSlice'
+import { cerrarAviso, mostrarAviso } from './components/Redux/avisosSlice'
 
 // Los thunks solo guardan "Request failed with status code 400": se traduce por el código.
 const mensajeCarrito = (mensaje) => {
@@ -59,15 +60,15 @@ function App() {
   const { token, user } = useSelector((state) => state.auth)
 
   // Aviso del Toast: null o { texto, tipo } con tipo 'exito' o 'error'.
-  const [aviso, setAviso] = useState(null)
+  const { aviso } = useSelector((state) => state.avisos)
 
-  // Muestra un aviso; los de error pasan 'error' para que el Toast cambie el ícono.
-  const avisar = (texto, tipo = 'exito') => setAviso({ texto, tipo })
+  // Para las vistas que todavía reciben onAviso: se borra cuando todas despachen mostrarAviso.
+  const avisar = (texto, tipo = 'exito') => dispatch(mostrarAviso({ texto, tipo }))
 
   // Cierra la sesión por un 401 (token vencido) y manda a /ingreso, también desde una ruta pública.
   const sesionVencida = () => {
     dispatch(logout()) // carritoSlice escucha el logout y vacía la cesta
-    setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+    dispatch(mostrarAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' }))
     // from: para volver acá después de ingresar.
     navigate('/ingreso', { state: { from: location.pathname } })
   }
@@ -76,7 +77,7 @@ function App() {
   const revisarEscritura = (resultado, textoExito) => {
     if (resultado.error === undefined) {
       if (textoExito !== undefined) {
-        avisar(textoExito)
+        dispatch(mostrarAviso({ texto: textoExito, tipo: 'exito' }))
       }
       return
     }
@@ -84,7 +85,7 @@ function App() {
       sesionVencida()
       return
     }
-    avisar(mensajeCarrito(resultado.error.message), 'error')
+    dispatch(mostrarAviso({ texto: mensajeCarrito(resultado.error.message), tipo: 'error' }))
   }
 
   // Agrega un plato a la cesta.
@@ -118,12 +119,11 @@ function App() {
       )
       .then(({ agregados, noDisponibles }) => {
         if (noDisponibles.length === 0) {
-          avisar(`Agregamos ${agregados} ${agregados === 1 ? 'plato' : 'platos'} a tu cesta`)
+          const texto = `Agregamos ${agregados} ${agregados === 1 ? 'plato' : 'platos'} a tu cesta`
+          dispatch(mostrarAviso({ texto, tipo: 'exito' }))
         } else {
-          avisar(
-            `Agregamos ${agregados} de ${detalles.length}. Sin stock o no disponibles: ${noDisponibles.join(', ')}`,
-            agregados === 0 ? 'error' : 'exito',
-          )
+          const texto = `Agregamos ${agregados} de ${detalles.length}. Sin stock o no disponibles: ${noDisponibles.join(', ')}`
+          dispatch(mostrarAviso({ texto, tipo: agregados === 0 ? 'error' : 'exito' }))
         }
         if (agregados > 0) {
           navigate('/cesta')
@@ -153,7 +153,7 @@ function App() {
   // Checkout ya creó el pedido y el backend vació la cesta: se limpia la copia del store.
   const pedidoCreado = () => {
     dispatch(carritoVaciado())
-    avisar('Pedido confirmado')
+    dispatch(mostrarAviso({ texto: 'Pedido confirmado', tipo: 'exito' }))
   }
 
   // Carga la cesta cuando se inicia la sesión. Solo el CLIENTE tiene cesta.
@@ -169,11 +169,11 @@ function App() {
       if (resultado.error.message.includes('401')) {
         // Lo mismo que sesionVencida, en línea (esa función no puede ir en las dependencias).
         dispatch(logout())
-        setAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' })
+        dispatch(mostrarAviso({ texto: 'Tu sesión venció, ingresá de nuevo', tipo: 'error' }))
         navigate('/ingreso')
         return
       }
-      setAviso({ texto: mensajeCarrito(resultado.error.message), tipo: 'error' })
+      dispatch(mostrarAviso({ texto: mensajeCarrito(resultado.error.message), tipo: 'error' }))
     })
     // navigate queda afuera: cambia en cada navegación y se volvería a pedir la cesta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,7 +182,7 @@ function App() {
   // "Salir": cierra la sesión y va al inicio (sin el navigate, RutaProtegida lo mandaría a /ingreso).
   const salir = () => {
     dispatch(logout())
-    avisar('Cerraste sesión')
+    dispatch(mostrarAviso({ texto: 'Cerraste sesión', tipo: 'exito' }))
     navigate('/')
   }
 
@@ -193,7 +193,7 @@ function App() {
       return
     }
     if (user.role !== 'CLIENTE') {
-      avisar('Solo los clientes pueden comprar', 'error')
+      dispatch(mostrarAviso({ texto: 'Solo los clientes pueden comprar', tipo: 'error' }))
       return
     }
     agregar(plato, cantidad)
@@ -326,7 +326,7 @@ function App() {
   return (
     <>
       {pantalla()}
-      <Toast message={aviso?.texto ?? ''} tipo={aviso?.tipo} visible={aviso !== null} onClose={() => setAviso(null)} />
+      <Toast message={aviso?.texto ?? ''} tipo={aviso?.tipo} visible={aviso !== null} onClose={() => dispatch(cerrarAviso())} />
     </>
   )
 }

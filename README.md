@@ -57,11 +57,11 @@ Un pedido no sale de «Pendiente de confirmación» hasta que el cliente lo paga
 - `views/`: una vista por pantalla; despacha los thunks, lee el store y guarda solo el estado de la interfaz (formularios, diálogos, pestañas).
 - `components/`: piezas de interfaz reutilizables (Header, PlatoCard, Dialog, etc.), ordenadas en subcarpetas por dominio: `comunes/`, `layout/`, `platos/`, `cesta/`, `pedidos/`, `chef/`, `auth/` y `admin/`. Solo reciben props y avisan hacia arriba: no hacen llamadas a la API.
 - `components/Redux/`: el store y un slice por dominio (ver la sección siguiente). Es la única parte que usa Axios.
-- `App.jsx` y `main.jsx`: punto de entrada. `main.jsx` envuelve la app con `Provider` (Redux) y `BrowserRouter`; `App.jsx` define las rutas, tiene los handlers de la cesta (despachan los thunks), cierra la sesión vencida y guarda el aviso (Toast).
+- `App.jsx` y `main.jsx`: punto de entrada. `main.jsx` envuelve la app con `Provider` (Redux) y `BrowserRouter`; `App.jsx` define las rutas, tiene los handlers de la cesta (despachan los thunks), cierra la sesión vencida y dibuja el aviso (Toast) que guarda el store.
 
 ## Redux (3.ª entrega)
 
-Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axios se usa solo dentro de los slices. Cada slice está en `src/components/Redux/` con sus thunks (`createAsyncThunk` + Axios) y guarda los datos con el nombre del dominio (`platos`, `categorias`, etc.), más `loading` y `error`. Los que escriben suman `errorEscritura`. El store (`store.js`) los junta con `configureStore` y `main.jsx` lo reparte con `Provider`.
+Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axios se usa solo dentro de los slices. Cada slice está en `src/components/Redux/` con sus thunks (`createAsyncThunk` + Axios) y guarda los datos con el nombre del dominio (`platos`, `categorias`, etc.), más `loading` y `error`. Los que escriben suman `errorEscritura`. La excepción es `avisos`, que solo guarda estado de la interfaz. El store (`store.js`) los junta con `configureStore` y `main.jsx` lo reparte con `Provider`.
 
 | Slice (`state.<clave>`) | Qué guarda | Thunks |
 | ----------------------- | ---------- | ------ |
@@ -78,6 +78,7 @@ Todo el acceso al backend pasa por Redux Toolkit: no queda ningún `fetch` y Axi
 | `pagos` | `pagos` (los propios o, para el ADMIN, todos) | `fetchPagos`, `createPago`, `updateEstadoPago` |
 | `subpedidos` | `subpedidos` del chef (Pedidos recibidos, dashboard y globito del Header) | `fetchSubpedidosChef`, `updateEstadoSubpedido` |
 | `usuarios` | `miUsuario`, `usuarios` y `usuarioActual` (ADMIN) | `fetchMiUsuario`, `updateMiUsuario`, `updatePassword`, `fetchUsuarios`, `fetchUsuarioById`, `createUsuario`, `updateUsuario`, `updateRolUsuario` |
+| `avisos` | `aviso` (el Toast: `{ texto, tipo }` o `null`) | sin thunks: reducers `mostrarAviso` y `cerrarAviso` |
 
 **Recorrido de un GET** (por ejemplo, el catálogo): la vista hace `dispatch(fetchPlatos(filtros))` en un `useEffect` → el thunk pide `GET /platos` con Axios → el slice pasa por `pending` (`loading = true`), `fulfilled` (`platos = action.payload`) o `rejected` (`error`) → la vista lee `{ platos, loading, error }` con `useSelector`. Las rutas públicas no mandan token; las privadas lo reciben en el argumento del thunk.
 
