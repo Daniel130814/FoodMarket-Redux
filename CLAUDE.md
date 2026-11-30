@@ -592,7 +592,7 @@ Prioridad: lo que pide el TPO (registro y login, catálogo, detalle, carrito y c
   - [x] 25.0 Reglas: componentes conectados (3.7) y `avisos` como slice.
   - [ ] 25.1 `avisosSlice`: el Toast sale de `App.jsx` y desaparecen las props `onAviso`.
     - [x] 25.1.1 Slice en el store; `App.jsx` lee `state.avisos` y despacha `mostrarAviso` y `cerrarAviso`.
-    - [ ] 25.1.2 Un commit por vista: `Header`, `DetallePlato`, `MisPedidos`, `Admin`, `PublicarPlato` (solo el aviso), `Perfil` y `Checkout`; con la última se borra `avisar`.
+    - [ ] 25.1.2 Un commit por vista: ~~`Header`~~, `DetallePlato`, `MisPedidos`, `Admin`, `PublicarPlato` (solo el aviso), `Perfil` y `Checkout`; con la última se borra `avisar`.
   - [ ] 25.2 Quitar los `eslint-disable` de `react-hooks/exhaustive-deps` que no dependan del 401 (esos quedan pendientes de la decisión #10).
   - [ ] 25.3 Conectar al store los paneles y diálogos de `Admin` (primero el plan, con el OK de Daniel).
   - [ ] 25.4 Revisar los `.then` después de `dispatch` (lo que no sea necesario se propone antes de tocarlo).

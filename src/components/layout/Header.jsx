@@ -7,6 +7,7 @@ import Logo from './Logo'
 import Insignia from './Insignia'
 import MenuMovil from './MenuMovil'
 import { fetchSubpedidosChef } from '../Redux/subpedidosSlice'
+import { mostrarAviso } from '../Redux/avisosSlice'
 
 const ENLACES = [
   { texto: 'Inicio', ruta: '/' },
@@ -28,8 +29,8 @@ const ENLACES_POR_ROL = {
 const contarNuevos = (subPedidos) =>
   subPedidos.filter((subPedido) => subPedido.estado === 'PENDIENTE' || subPedido.estado === 'CONFIRMADO').length
 
-// Props: onLogout (App cierra la sesión), onAviso (Toast). La sesión y la cesta se leen del store.
-function Header({ onLogout, onAviso }) {
+// Props: onLogout (App cierra la sesión). La sesión y la cesta se leen del store.
+function Header({ onLogout }) {
   // Usuario logueado (null sin sesión): decide qué se muestra.
   const sesion = useSelector((state) => state.auth.user)
 
@@ -53,10 +54,11 @@ function Header({ onLogout, onAviso }) {
     dispatch(fetchSubpedidosChef({ token, userId })).then((resultado) => {
       // Si hay más que la última vez que se contó, se avisa (al ingresar, la última vez es 0).
       if (resultado.payload !== undefined && contarNuevos(resultado.payload) > nuevos) {
-        onAviso(`Tenés ${contarNuevos(resultado.payload)} pedidos por atender`)
+        const texto = `Tenés ${contarNuevos(resultado.payload)} pedidos por atender`
+        dispatch(mostrarAviso({ texto, tipo: 'exito' }))
       }
     })
-    // nuevos y onAviso quedan afuera de las dependencias: se leen al momento de pedir y no deben volver a disparar el GET.
+    // nuevos queda afuera de las dependencias: se lee al momento de pedir y no debe volver a disparar el GET.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch, esChef, token, userId, pathname])
 
