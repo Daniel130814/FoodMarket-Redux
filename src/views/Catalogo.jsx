@@ -73,14 +73,18 @@ function Catalogo({ onAdd }) {
   const precioMin = errorPrecios === null ? filtros.precioMin.trim() : ''
   const precioMax = errorPrecios === null ? filtros.precioMax.trim() : ''
 
-  // Categorías: se piden una sola vez, al abrir. Ruta pública: sin token.
   // Las reseñas de todos los platos: PlatoCard calcula el promedio de estrellas con ellas.
   useEffect(() => {
     dispatch(fetchResenas())
   }, [dispatch])
 
+  // Categorías: se piden solo si el store está vacío (las escrituras del ADMIN ya lo actualizan).
   useEffect(() => {
-    dispatch(fetchCategorias())
+    if (categorias.length === 0) {
+      dispatch(fetchCategorias())
+    }
+    // Solo al abrir: categorias queda afuera para no volver a pedir después de un cambio del ADMIN.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // Platos: se piden al abrir y cada vez que cambia un filtro. Filtra el backend, con query params.

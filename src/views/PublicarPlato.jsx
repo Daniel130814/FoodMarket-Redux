@@ -136,10 +136,14 @@ function PublicarPlato({ onSesionVencida }) {
   // Datos del formulario: el borrador del chef o, si no escribió nada, el plato a editar (o vacío al crear).
   const datos = edicion ?? (platoAEditar === undefined ? FORM_VACIO : aFormulario(platoAEditar, categorias))
 
-  // Al abrir: las categorías y los ingredientes (públicos, a Redux).
+  // Al abrir: las categorías (solo si el store está vacío) y los ingredientes (públicos, a Redux).
   useEffect(() => {
-    dispatch(fetchCategorias())
+    if (categorias.length === 0) {
+      dispatch(fetchCategorias())
+    }
     dispatch(fetchIngredientes())
+    // Solo al abrir: categorias queda afuera para no volver a pedir después de un cambio del ADMIN.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // El plato a editar (sirve con borradores y pausados). Se salta al crear.

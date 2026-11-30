@@ -68,10 +68,18 @@ function Admin({ onSesionVencida }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorUsuarios, errorDetalle, errorUsuario])
 
-  // Las reseñas y las categorías, al abrir (rutas públicas, sin token).
+  // Las reseñas, al abrir (ruta pública, sin token).
   useEffect(() => {
     dispatch(fetchResenas())
-    dispatch(fetchCategorias())
+  }, [dispatch])
+
+  // Las categorías se piden solo si el store está vacío; sus escrituras ya lo actualizan.
+  useEffect(() => {
+    if (categorias.length === 0) {
+      dispatch(fetchCategorias())
+    }
+    // Solo al abrir: categorias queda afuera para no volver a pedir después de crear o borrar una.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   // Un 401 en una escritura de categorías o al borrar una reseña (token vencido) cierra la sesión.

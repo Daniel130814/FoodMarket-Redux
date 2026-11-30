@@ -40,8 +40,13 @@ function Inicio({ onAdd }) {
     dispatch(fetchPlatos())
   }, [dispatch])
 
+  // Categorías: se piden solo si el store está vacío (las escrituras del ADMIN ya lo actualizan).
   useEffect(() => {
-    dispatch(fetchCategorias())
+    if (categorias.length === 0) {
+      dispatch(fetchCategorias())
+    }
+    // Solo al abrir: categorias queda afuera para no volver a pedir después de un cambio del ADMIN.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch])
 
   useEffect(() => {
